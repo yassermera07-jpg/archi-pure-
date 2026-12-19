@@ -1,0 +1,336 @@
+import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+
+const supabase = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.SUPABASE_SERVICE_ROLE_KEY!
+);
+
+const BUCKET = "Project Files";
+const MAX_FILE_SIZE = 20 * 1024 * 1024;
+
+const allowedStatuses = [
+  "new",
+  "approved",
+  "in_progress",
+  "design_review",
+  "revisions",
+  "completed",
+  "delivered",
+];
+
+// VERIFY AUTHENTICATED USER
+async function getAuthenticatedUser(request: Request) {
+  const authorization = request.headers.get("Authorization");
+
+  if (!authorization?.startsWith("Bearer ")) {
+    return null;
+  }
+
+  const token = authorization.slice(7);
+
+  const {
+    data: { user },
+    error,
+  } = await supabase.auth.getUser(token);
+
+  if (error || !user) {
+    return null;
+  }
+
+  return user;
+}
+
+// VERIFY ADMIN
+async function verifyAdmin(userId: string) {
+  const { data, error } = await supabase
+    .from("admin_users")
+    .select("user_id")
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  return !error && !!data;
+}
+
+// GET: LOAD ALL CLIENT PROJECTS (ADMIN ONLY)
+export async function GET(request: Request) {
+  try {
+    const user = await getAuthenticatedUser(request);
+
+    if (!user || !(await verifyAdmin(user.id))) {
+      return NextResponse.json(
+        { error: "Unauthorized" },
+        { status: 401 }
+      );
+    }
+
+    const { data: projects, error } = await supabase
+      .from("project_submissions")
+      .select("*")
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      return NextResponse.json(
+        { error: "Could not load projects" },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json({
+      success: true,
+      projects,
+    });
+  } catch {
+    return NextResponse.json(
+      { error: "Server error" },
+      { status: 500 }
+    );
+  }
+}
+
+// PATCH: UPDATE PROJECT STATUS (ADMIN ONLY)
+export async function PATCH(request: Request) {
+  try {
+    const user = await getAuthenticatedUser(request);
+
+    if (!user || !(await verifyAdmin(user.id))) {
+      return NextResponse.json(
+        { error: "Unauthorized" },
+        { status: 401 }
+      );
+    }
+
+    const body = await request.json();
+    const { projectId, status } = body;
+
+    if (
+      typeof projectId !== "string" ||
+      typeof status !== "string" ||
+      !allowedStatuses.includes(status)
+    ) {
+      return NextResponse.json(
+        { error: "Invalid project ID or status" },
+        { status: 400 }
+      );
+    }
+
+    const { data, error } = await supabase
+      .from("project_submissions")
+      .update({ status })
+      .eq("id", projectId)
+      .select("id, status")
+      .maybeSingle();
+
+    if (error || !data) {
+      return NextResponse.json(
+        { error: "Could not update project status" },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json({
+      success: true,
+      project: data,
+    });
+  } catch {
+    return NextResponse.json(
+      { error: "Server error" },
+      { status: 500 }
+    );
+  }
+}
+
+// POST: ADMIN UPLOADS OR AUTHORIZED USERS GENERATE SECURE FILE LINKS
+export async function POST(request: Request) {
+  try {
+    const user = await getAuthenticatedUser(request);
+
+    if (!user) {
+      return NextResponse.json(
+        { error: "Unauthorized" },
+        { status: 401 }
+      );
+    }
+
+    const isAdmin = await verifyAdmin(user.id);
+    const contentType = request.headers.get("content-type") || "";
+
+    // ADMIN ONLY: UPLOAD DELIVERABLES
+    if (contentType.includes("multipart/form-data")) {
+      if (!isAdmin) {
+        return NextResponse.json(
+          { error: "Only administrators can upload deliverables" },
+          { status: 403 }
+        );
+      }
+
+      const formData = await request.formData();
+
+      const projectId = formData.get("projectId");
+      const file = formData.get("file");
+
+      if (
+        typeof projectId !== "string" ||
+        !projectId ||
+        !(file instanceof File)
+      ) {
+        return NextResponse.json(
+          { error: "Project and file are required" },
+          { status: 400 }
+        );
+      }
+
+      if (file.size === 0 || file.size > MAX_FILE_SIZE) {
+        return NextResponse.json(
+          { error: "File must be between 1 byte and 20 MB" },
+          { status: 400 }
+        );
+      }
+
+      const { data: project, error: projectError } = await supabase
+        .from("project_submissions")
+        .select("id, deliverable_paths")
+        .eq("id", projectId)
+        .maybeSingle();
+
+      if (projectError || !project) {
+        return NextResponse.json(
+          { error: "Project not found" },
+          { status: 404 }
+        );
+      }
+
+      const safeFileName = file.name
+        .replace(/[^a-zA-Z0-9._-]/g, "_")
+        .slice(-150);
+
+      const filePath =
+        `${projectId}/deliverables/` +
+        `${crypto.randomUUID()}-${safeFileName}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from(BUCKET)
+        .upload(filePath, file, {
+          contentType: file.type || "application/octet-stream",
+          upsert: false,
+        });
+
+      if (uploadError) {
+        return NextResponse.json(
+          { error: "Could not upload deliverable" },
+          { status: 500 }
+        );
+      }
+
+      const existingPaths = Array.isArray(project.deliverable_paths)
+        ? project.deliverable_paths
+        : [];
+
+      const updatedPaths = [...existingPaths, filePath];
+
+      const { error: updateError } = await supabase
+        .from("project_submissions")
+        .update({ deliverable_paths: updatedPaths })
+        .eq("id", projectId);
+
+      if (updateError) {
+        await supabase.storage
+          .from(BUCKET)
+          .remove([filePath]);
+
+        return NextResponse.json(
+          { error: "File uploaded but could not be saved to the project" },
+          { status: 500 }
+        );
+      }
+
+      return NextResponse.json({
+        success: true,
+        message: "Deliverable uploaded successfully",
+        filePath,
+        deliverable_paths: updatedPaths,
+      });
+    }
+
+    // AUTHENTICATED CLIENT OR ADMIN: GENERATE A TEMPORARY FILE LINK
+    const body = await request.json();
+
+    const { projectId, filePath, download } = body;
+
+    if (
+      typeof projectId !== "string" ||
+      typeof filePath !== "string" ||
+      (download !== undefined && typeof download !== "boolean")
+    ) {
+      return NextResponse.json(
+        { error: "Invalid project or file" },
+        { status: 400 }
+      );
+    }
+
+    // CHECK PROJECT OWNERSHIP AND FILE MEMBERSHIP
+    const { data: project, error: projectError } = await supabase
+      .from("project_submissions")
+      .select("user_id, file_paths, deliverable_paths")
+      .eq("id", projectId)
+      .maybeSingle();
+
+    if (projectError || !project) {
+      return NextResponse.json(
+        { error: "Project not found" },
+        { status: 404 }
+      );
+    }
+
+    // CLIENTS CAN ONLY ACCESS THEIR OWN PROJECTS
+    if (!isAdmin && project.user_id !== user.id) {
+      return NextResponse.json(
+        { error: "You do not have access to this project" },
+        { status: 403 }
+      );
+    }
+
+    const clientFiles = Array.isArray(project.file_paths)
+      ? project.file_paths
+      : [];
+
+    const deliverableFiles = Array.isArray(project.deliverable_paths)
+      ? project.deliverable_paths
+      : [];
+
+    if (
+      !clientFiles.includes(filePath) &&
+      !deliverableFiles.includes(filePath)
+    ) {
+      return NextResponse.json(
+        { error: "File does not belong to this project" },
+        { status: 403 }
+      );
+    }
+
+    const fileName = filePath.split("/").pop() || "download";
+
+    const { data, error } = await supabase.storage
+      .from(BUCKET)
+      .createSignedUrl(filePath, 300, {
+        download: download ? fileName : false,
+      });
+
+    if (error || !data?.signedUrl) {
+      return NextResponse.json(
+        { error: "Could not generate file link" },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json({
+      success: true,
+      signedUrl: data.signedUrl,
+    });
+  } catch {
+    return NextResponse.json(
+      { error: "Server error" },
+      { status: 500 }
+    );
+  }
+}
