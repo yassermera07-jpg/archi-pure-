@@ -9,6 +9,7 @@ import {
   type FormEvent,
   type MouseEvent,
 } from "react";
+import { createPortal } from "react-dom";
 import { createClient } from "@supabase/supabase-js";
 
 type Language = "fr" | "en" | "ar";
@@ -389,6 +390,12 @@ function VoiceNotePlayer({
 }
 
 export default function ProjectChat({ projects, language }: Props) {
+  const [portalReady, setPortalReady] = useState(false);
+
+  useEffect(() => {
+    setPortalReady(true);
+  }, []);
+
   const t = translations[language];
   const isArabic = language === "ar";
 
@@ -1061,7 +1068,9 @@ export default function ProjectChat({ projects, language }: Props) {
     0
   );
 
-  return (
+  if (!portalReady) return null;
+
+  return createPortal((
     <div
       className={`messenger-chat ${isArabic ? "chat-rtl" : ""}`}
       dir={isArabic ? "rtl" : "ltr"}
@@ -2340,5 +2349,5 @@ export default function ProjectChat({ projects, language }: Props) {
         }
       `}</style>
     </div>
-  );
+  ), document.body);
 }
