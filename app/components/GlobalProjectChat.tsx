@@ -33,17 +33,16 @@ export default function GlobalProjectChat() {
   useEffect(() => {
     const savedLanguage = localStorage.getItem("archviz-language");
 
-    if (savedLanguage === "fr" || savedLanguage === "en" || savedLanguage === "ar") {
+    if (
+      savedLanguage === "fr" ||
+      savedLanguage === "en" ||
+      savedLanguage === "ar"
+    ) {
       setLanguage(savedLanguage);
     }
   }, [pathname]);
 
   useEffect(() => {
-    if (pathname === "/dashboard" || pathname.startsWith("/admin")) {
-      setLoading(false);
-      return;
-    }
-
     let active = true;
 
     async function loadChat() {
@@ -59,6 +58,7 @@ export default function GlobalProjectChat() {
         if (!session) {
           setAuthenticated(false);
           setProjects([]);
+          setLoading(false);
           return;
         }
 
@@ -74,6 +74,7 @@ export default function GlobalProjectChat() {
 
         if (adminRecord) {
           const response = await fetch("/api/admin", {
+            method: "GET",
             headers: {
               Authorization: `Bearer ${session.access_token}`,
             },
@@ -84,32 +85,43 @@ export default function GlobalProjectChat() {
 
           if (!active) return;
 
-          setProjects(response.ok ? result.projects || [] : []);
+          setProjects(
+            response.ok ? result.projects || [] : []
+          );
         } else {
           const { data, error } = await supabase
             .from("project_submissions")
-            .select("id, project_name, full_name, email, project_details")
+            .select(
+              "id, project_name, full_name, email, project_details"
+            )
             .eq("user_id", session.user.id)
             .order("created_at", { ascending: false });
 
           if (!active) return;
 
           if (error) {
-            console.error("Global chat project loading error:", error);
+            console.error("Global chat loading error:", error);
             setProjects([]);
           } else {
-            setProjects((data || []) as Project[]);
+            setProjects(
+              (data || []).map((project) => ({
+                ...project,
+                project_details: project.project_details ?? null,
+              })) as Project[]
+            );
           }
         }
       } catch (error) {
-        console.error("Global chat loading error:", error);
+        console.error("Global chat error:", error);
 
         if (active) {
           setProjects([]);
           setAuthenticated(false);
         }
       } finally {
-        if (active) setLoading(false);
+        if (active) {
+          setLoading(false);
+        }
       }
     }
 
@@ -118,7 +130,9 @@ export default function GlobalProjectChat() {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(() => {
-      loadChat();
+      setTimeout(() => {
+        if (active) loadChat();
+      }, 0);
     });
 
     return () => {
@@ -128,14 +142,19 @@ export default function GlobalProjectChat() {
   }, [pathname]);
 
   if (
-    pathname === "/dashboard" ||
-    pathname.startsWith("/admin") ||
     loading ||
     !authenticated ||
-    projects.length === 0
+    projects.length === 0 ||
+    pathname === "/dashboard" ||
+    pathname === "/admin"
   ) {
     return null;
   }
 
-  return <ProjectChat projects={projects} language={language} />;
+  return (
+    <ProjectChat
+      projects={projects}
+      language={language}
+    />
+  );
 }
