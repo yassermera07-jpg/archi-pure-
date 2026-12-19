@@ -1,10 +1,10 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
+import NotificationsBell from "./components/NotificationsBell";
 
 type Language = "fr" | "en" | "ar";
 
@@ -378,6 +378,8 @@ export default function Home() {
             <option value="en">EN</option>
             <option value="ar">عربي</option>
           </select>
+
+          {authChecked && isLoggedIn && <NotificationsBell />}
 
           <Link href="/submit" className="nav-button">
             {t.start} ↗

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
 import ProjectChat from "./ProjectChat";
+import NotificationsBell from "../components/NotificationsBell";
 
 type Language = "fr" | "en" | "ar";
 
@@ -214,7 +215,6 @@ export default function Dashboard() {
         return;
       }
 
-      // Check whether the logged-in user is an administrator.
       const { data: adminRecord, error: adminError } = await supabase
         .from("admin_users")
         .select("user_id")
@@ -230,13 +230,11 @@ export default function Dashboard() {
         return;
       }
 
-      // Redirect administrators to their admin dashboard.
       if (adminRecord) {
         router.replace("/admin");
         return;
       }
 
-      // Continue loading the client portal for normal clients.
       setUserEmail(user.email || "");
 
       const { data, error: projectsError } = await supabase
@@ -434,6 +432,8 @@ export default function Dashboard() {
           <a href="/" className="dashboard-home-link">
             {t.backHome}
           </a>
+
+          <NotificationsBell />
 
           <select
             value={language}
@@ -744,8 +744,6 @@ export default function Dashboard() {
         <p>{t.copyright}</p>
         <a href="/">{t.backHome} ↑</a>
       </footer>
-
-      {/* FLOATING MESSENGER-STYLE CHAT */}
 
       {!loading && !error && projects.length > 0 && (
         <ProjectChat projects={projects} language={language} />

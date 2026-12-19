@@ -1,6 +1,8 @@
 
 "use client";
+
 import ProjectChat from "../dashboard/ProjectChat";
+import NotificationsBell from "../components/NotificationsBell";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
@@ -168,7 +170,6 @@ export default function AdminPage() {
     }
   }
 
-  // UPLOAD A PREVIEW OR FINAL DELIVERABLE
   async function uploadDeliverable(projectId: string) {
     const file = selectedFiles[projectId];
 
@@ -253,7 +254,6 @@ export default function AdminPage() {
     }
   }
 
-  // SECURE FILE VIEWING AND DOWNLOADING
   async function handleFileAction(
     projectId: string,
     filePath: string,
@@ -345,7 +345,6 @@ export default function AdminPage() {
 
   return (
     <main className="admin-page">
-
       {notification && (
         <div
           className={`admin-notification ${notification.type}`}
@@ -377,6 +376,8 @@ export default function AdminPage() {
         <div className="header-right">
           <span className="admin-label">ADMINISTRATION</span>
 
+          <NotificationsBell />
+
           <button onClick={logout} className="logout-button">
             Log out
           </button>
@@ -384,13 +385,10 @@ export default function AdminPage() {
       </header>
 
       <section className="admin-content">
-
         <div className="page-heading">
           <div>
             <p className="eyebrow">ARCHI PURE / MANAGEMENT</p>
-
             <h1>Admin Dashboard</h1>
-
             <p className="subtitle">
               Manage client requests and follow every project.
             </p>
@@ -405,7 +403,6 @@ export default function AdminPage() {
         </div>
 
         <div className="stats-grid">
-
           <div className="stat-card">
             <span>Total Projects</span>
             <strong>{projects.length}</strong>
@@ -431,7 +428,6 @@ export default function AdminPage() {
             </strong>
             <small>Waiting for review</small>
           </div>
-
         </div>
 
         <div className="projects-heading">
@@ -450,9 +446,7 @@ export default function AdminPage() {
             Loading project submissions...
           </div>
         ) : error ? (
-          <div className="message error-message">
-            {error}
-          </div>
+          <div className="message error-message">{error}</div>
         ) : projects.length === 0 ? (
           <div className="message">
             <h3>No projects yet</h3>
@@ -460,7 +454,6 @@ export default function AdminPage() {
           </div>
         ) : (
           <div className="projects-list">
-
             {projects.map((project) => {
               const details = project.project_details || {};
               const clientFiles = project.file_paths || [];
@@ -468,9 +461,7 @@ export default function AdminPage() {
 
               return (
                 <article className="project-card" key={project.id}>
-
                   <div className="project-top">
-
                     <div>
                       <span className="project-date">
                         {formatDate(project.created_at)}
@@ -480,13 +471,10 @@ export default function AdminPage() {
                         {project.full_name || "Unknown Client"}
                       </h3>
 
-                      <p className="client-email">
-                        {project.email}
-                      </p>
+                      <p className="client-email">{project.email}</p>
                     </div>
 
                     <div className="status-control">
-
                       <span className={`status status-${project.status}`}>
                         {statusLabels[project.status] || project.status}
                       </span>
@@ -517,13 +505,10 @@ export default function AdminPage() {
                           Saving...
                         </small>
                       )}
-
                     </div>
-
                   </div>
 
                   <div className="project-details">
-
                     <div>
                       <span>PROJECT TYPE</span>
                       <strong>
@@ -551,7 +536,6 @@ export default function AdminPage() {
                         {project.phone || "Not provided"}
                       </strong>
                     </div>
-
                   </div>
 
                   {details.description && (
@@ -561,30 +545,22 @@ export default function AdminPage() {
                     </div>
                   )}
 
-                  {/* CLIENT UPLOADED FILES */}
-
                   {clientFiles.length > 0 && (
                     <div className="project-files">
-
                       <div className="files-heading">
                         <span>UPLOADED PROJECT FILES</span>
-                        <small>
-                          {clientFiles.length} FILE(S)
-                        </small>
+                        <small>{clientFiles.length} FILE(S)</small>
                       </div>
 
                       <div className="files-list">
-
                         {clientFiles.map((filePath) => {
                           const fileName = getFileName(filePath);
                           const extension = getExtension(fileName);
 
                           return (
                             <div className="file-item" key={filePath}>
-
                               <div className="file-info">
                                 <span className="file-icon">↗</span>
-
                                 <div>
                                   <strong>{fileName}</strong>
                                   <small>{extension} FILE</small>
@@ -592,7 +568,6 @@ export default function AdminPage() {
                               </div>
 
                               <div className="file-actions">
-
                                 <button
                                   type="button"
                                   onClick={() =>
@@ -618,26 +593,18 @@ export default function AdminPage() {
                                 >
                                   Download
                                 </button>
-
                               </div>
-
                             </div>
                           );
                         })}
-
                       </div>
                     </div>
                   )}
 
-                  {/* ADMIN DELIVERABLE UPLOAD */}
-
                   <div className="deliverables-section">
-
                     <div className="files-heading">
                       <span>PROJECT DELIVERABLES</span>
-                      <small>
-                        {deliverables.length} FILE(S)
-                      </small>
+                      <small>{deliverables.length} FILE(S)</small>
                     </div>
 
                     <p className="deliverables-description">
@@ -647,7 +614,6 @@ export default function AdminPage() {
                     </p>
 
                     <div className="upload-controls">
-
                       <input
                         id={`deliverable-${project.id}`}
                         type="file"
@@ -677,7 +643,6 @@ export default function AdminPage() {
                           ? "Uploading..."
                           : "Upload Deliverable"}
                       </button>
-
                     </div>
 
                     <small className="upload-hint">
@@ -686,17 +651,14 @@ export default function AdminPage() {
 
                     {deliverables.length > 0 && (
                       <div className="files-list deliverables-list">
-
                         {deliverables.map((filePath) => {
                           const fileName = getFileName(filePath);
                           const extension = getExtension(fileName);
 
                           return (
                             <div className="file-item" key={filePath}>
-
                               <div className="file-info">
                                 <span className="file-icon">◆</span>
-
                                 <div>
                                   <strong>{fileName}</strong>
                                   <small>{extension} · DELIVERABLE</small>
@@ -704,7 +666,6 @@ export default function AdminPage() {
                               </div>
 
                               <div className="file-actions">
-
                                 <button
                                   type="button"
                                   onClick={() =>
@@ -730,16 +691,12 @@ export default function AdminPage() {
                                 >
                                   Download
                                 </button>
-
                               </div>
-
                             </div>
                           );
                         })}
-
                       </div>
                     )}
-
                   </div>
 
                   <div className="project-bottom">
@@ -752,28 +709,23 @@ export default function AdminPage() {
                       ID: {project.id.slice(0, 8)}
                     </span>
                   </div>
-
                 </article>
               );
             })}
-
           </div>
         )}
-
       </section>
-{!loading && !error && projects.length > 0 && (
-  <ProjectChat
-    projects={projects}
-    language="en"
-  />
-)}
+
+      {!loading && !error && projects.length > 0 && (
+        <ProjectChat projects={projects} language="en" />
+      )}
+
       <footer className="admin-footer">
         <span>ARCHI PURE</span>
         <p>Architecture · 3D · Visualization</p>
       </footer>
 
       <style jsx>{`
-
         .admin-page {
           min-height: 100vh;
           background: #f5f4f0;
@@ -1048,8 +1000,6 @@ export default function AdminPage() {
           margin-bottom: 0;
         }
 
-        /* CLIENT FILES AND DELIVERABLES */
-
         .project-files {
           padding: 24px 0 5px;
           border-bottom: 1px solid #dedbd3;
@@ -1140,8 +1090,6 @@ export default function AdminPage() {
           background: #b69b70;
           color: #ffffff;
         }
-
-        /* DELIVERABLE UPLOAD AREA */
 
         .deliverables-section {
           padding: 25px 0 5px;
@@ -1260,8 +1208,6 @@ export default function AdminPage() {
           letter-spacing: 2px;
           font-weight: 700;
         }
-
-        /* NOTIFICATIONS */
 
         .admin-notification {
           position: fixed;
@@ -1417,7 +1363,6 @@ export default function AdminPage() {
             width: 100%;
           }
         }
-
       `}</style>
     </main>
   );

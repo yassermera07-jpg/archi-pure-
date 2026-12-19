@@ -1,3 +1,4 @@
+
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 
@@ -18,6 +19,46 @@ const allowedStatuses = [
   "completed",
   "delivered",
 ];
+
+const statusLabels: Record<string, string> = {
+  new: "New request",
+  approved: "Request approved",
+  in_progress: "In progress",
+  design_review: "Design review",
+  revisions: "Revisions",
+  completed: "Project completed",
+  delivered: "Project delivered",
+};
+
+// CREATE NOTIFICATION
+async function createNotification({
+  userId,
+  projectId,
+  title,
+  message,
+  type,
+  link,
+}: {
+  userId: string;
+  projectId: string;
+  title: string;
+  message: string;
+  type: string;
+  link: string;
+}) {
+  const { error } = await supabase.from("notifications").insert({
+    user_id: userId,
+    project_id: projectId,
+    title,
+    message,
+    type,
+    link,
+  });
+
+  if (error) {
+    console.error("Notification creation error:", error);
+  }
+}
 
 // VERIFY AUTHENTICATED USER
 async function getAuthenticatedUser(request: Request) {
@@ -114,6 +155,21 @@ export async function PATCH(request: Request) {
       );
     }
 
+    // GET PROJECT OWNER AND CURRENT STATUS
+    const { data: existingProject, error: existingError } =
+      await supabase
+        .from("project_submissions")
+        .select("id, user_id, project_name, status")
+        .eq("id", projectId)
+        .maybeSingle();
+
+    if (existingError || !existingProject) {
+      return NextResponse.json(
+        { error: "Project not found" },
+        { status: 404 }
+      );
+    }
+
     const { data, error } = await supabase
       .from("project_submissions")
       .update({ status })
@@ -126,6 +182,24 @@ export async function PATCH(request: Request) {
         { error: "Could not update project status" },
         { status: 500 }
       );
+    }
+
+    // NOTIFY CLIENT ONLY WHEN STATUS ACTUALLY CHANGES
+    if (
+      existingProject.status !== status &&
+      existingProject.user_id
+    ) {
+      const projectName =
+        existingProject.project_name?.trim() || "Your project";
+
+      await createNotification({
+        userId: existingProject.user_id,
+        projectId,
+        title: "Project status updated",
+        message: `${projectName}: ${statusLabels[status]}.`,
+        type: "status",
+        link: "/dashboard",
+      });
     }
 
     return NextResponse.json({
@@ -187,11 +261,12 @@ export async function POST(request: Request) {
         );
       }
 
-      const { data: project, error: projectError } = await supabase
-        .from("project_submissions")
-        .select("id, deliverable_paths")
-        .eq("id", projectId)
-        .maybeSingle();
+      const { data: project, error: projectError } =
+        await supabase
+          .from("project_submissions")
+          .select("id, user_id, project_name, deliverable_paths")
+          .eq("id", projectId)
+          .maybeSingle();
 
       if (projectError || !project) {
         return NextResponse.json(
@@ -242,6 +317,21 @@ export async function POST(request: Request) {
           { error: "File uploaded but could not be saved to the project" },
           { status: 500 }
         );
+      }
+
+      // NOTIFY CLIENT ABOUT NEW DELIVERABLE
+      if (project.user_id) {
+        const projectName =
+          project.project_name?.trim() || "Your project";
+
+        await createNotification({
+          userId: project.user_id,
+          projectId,
+          title: "New project file available",
+          message: `A new file has been uploaded for ${projectName}.`,
+          type: "deliverable",
+          link: "/dashboard",
+        });
       }
 
       return NextResponse.json({

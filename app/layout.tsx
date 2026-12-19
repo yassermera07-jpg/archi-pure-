@@ -1,6 +1,6 @@
-
 import type { Metadata } from "next";
 import "./globals.css";
+import GlobalProjectChat from "./components/GlobalProjectChat";
 
 export const metadata: Metadata = {
   title: "Archi Pure | Architecture & 3D Visualization",
@@ -15,7 +15,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        {children}
+        <GlobalProjectChat />
+      </body>
     </html>
   );
 }
