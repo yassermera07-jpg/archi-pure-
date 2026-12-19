@@ -5,7 +5,13 @@ import { Resend } from "resend";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
+  process.env.SUPABASE_SERVICE_ROLE_KEY!,
+  {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+    },
+  }
 );
 
 const BUCKET = "Project Files";
@@ -30,7 +36,10 @@ export async function POST(request: Request) {
 
     if (authError || !authData.user) {
       return NextResponse.json(
-        { error: "Your login session is invalid or expired. Please log in again." },
+        {
+          error:
+            "Your login session is invalid or expired. Please log in again.",
+        },
         { status: 401 }
       );
     }
@@ -41,8 +50,6 @@ export async function POST(request: Request) {
     const name = String(formData.get("name") || "").trim();
     const email = String(formData.get("email") || "").trim();
     const phone = String(formData.get("phone") || "").trim();
-
-    // New project name field
     const projectName = String(formData.get("projectName") || "").trim();
 
     const projectDetails = {
@@ -54,7 +61,10 @@ export async function POST(request: Request) {
 
     if (!name || !email || !phone || !projectName) {
       return NextResponse.json(
-        { error: "Name, email, phone, and project name are required." },
+        {
+          error:
+            "Name, email, phone, and project name are required.",
+        },
         { status: 400 }
       );
     }
@@ -73,13 +83,17 @@ export async function POST(request: Request) {
       );
     }
 
-    const plans = formData.getAll("plans").filter(
-      (file): file is File => file instanceof File && file.size > 0
-    );
+    const plans = formData
+      .getAll("plans")
+      .filter(
+        (file): file is File => file instanceof File && file.size > 0
+      );
 
-    const images = formData.getAll("images").filter(
-      (file): file is File => file instanceof File && file.size > 0
-    );
+    const images = formData
+      .getAll("images")
+      .filter(
+        (file): file is File => file instanceof File && file.size > 0
+      );
 
     const allFiles = [
       ...plans.map((file) => ({ file, category: "plans" })),
@@ -127,7 +141,7 @@ export async function POST(request: Request) {
       uploadedPaths.push(path);
     }
 
-    // Save the project name in its own database column
+    // Save project in database
     const { data, error } = await supabase
       .from("project_submissions")
       .insert({
@@ -144,6 +158,46 @@ export async function POST(request: Request) {
 
     if (error) {
       throw error;
+    }
+
+    // Create notifications for all administrators
+    try {
+      const { data: administrators, error: adminsError } =
+        await supabase
+          .from("admin_users")
+          .select("user_id");
+
+      if (adminsError) {
+        console.error(
+          "Could not retrieve administrators:",
+          adminsError
+        );
+      } else if (administrators && administrators.length > 0) {
+        const notifications = administrators.map((admin) => ({
+          user_id: admin.user_id,
+          project_id: data.id,
+          title: "New project submission",
+          message: `${name} submitted a new project: ${projectName}`,
+          type: "new_project",
+          link: `/admin?openProject=${data.id}`,
+        }));
+
+        const { error: notificationError } = await supabase
+          .from("notifications")
+          .insert(notifications);
+
+        if (notificationError) {
+          console.error(
+            "PROJECT NOTIFICATION ERROR:",
+            notificationError
+          );
+        }
+      }
+    } catch (notificationError) {
+      console.error(
+        "PROJECT NOTIFICATION FAILED:",
+        notificationError
+      );
     }
 
     // Send email notification
@@ -193,7 +247,6 @@ Client account ID: ${userId}
       projectName: data.project_name,
       message: "Your project has been submitted successfully.",
     });
-
   } catch (error) {
     console.error("SUPABASE SUBMISSION ERROR:", error);
 
@@ -205,9 +258,9 @@ Client account ID: ${userId}
       const details = error as Record<string, unknown>;
       message = String(
         details.message ||
-        details.details ||
-        details.hint ||
-        JSON.stringify(details)
+          details.details ||
+          details.hint ||
+          JSON.stringify(details)
       );
     } else if (typeof error === "string") {
       message = error;

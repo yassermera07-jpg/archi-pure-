@@ -1,11 +1,17 @@
-
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import { useRouter } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
 
 type Notification = {
   id: string;
+  project_id: string | null;
   title: string;
   message: string;
   type: string;
@@ -20,13 +26,48 @@ const supabase = createClient(
 );
 
 export default function NotificationsBell() {
+  const router = useRouter();
+
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [isOpen, setIsOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [newNotificationIds, setNewNotificationIds] = useState<Set<string>>(
+    new Set()
+  );
+
+  const notificationsRef = useRef<Notification[]>([]);
+  const initializedRef = useRef(false);
+  const timers = useRef<Map<string, number>>(new Map());
 
   const unreadCount = notifications.filter(
     (notification) => !notification.read_at
   ).length;
+
+  const registerNewNotification = useCallback((id: string) => {
+    setNewNotificationIds((current) => {
+      const updated = new Set(current);
+      updated.add(id);
+      return updated;
+    });
+
+    const previousTimer = timers.current.get(id);
+
+    if (previousTimer) {
+      window.clearTimeout(previousTimer);
+    }
+
+    const timer = window.setTimeout(() => {
+      setNewNotificationIds((current) => {
+        const updated = new Set(current);
+        updated.delete(id);
+        return updated;
+      });
+
+      timers.current.delete(id);
+    }, 10000);
+
+    timers.current.set(id, timer);
+  }, []);
 
   const loadNotifications = useCallback(async () => {
     const {
@@ -35,9 +76,9 @@ export default function NotificationsBell() {
 
     if (!session) return;
 
-    setLoading(true);
-
     try {
+      setLoading(true);
+
       const response = await fetch("/api/notifications", {
         headers: {
           Authorization: `Bearer ${session.access_token}`,
@@ -50,21 +91,143 @@ export default function NotificationsBell() {
       }
 
       const result = await response.json();
-      setNotifications(result.notifications || []);
+      const incoming: Notification[] = result.notifications || [];
+
+      if (initializedRef.current) {
+        incoming.forEach((item) => {
+          const alreadyExists = notificationsRef.current.some(
+            (existing) => existing.id === item.id
+          );
+
+          if (!alreadyExists) {
+            registerNewNotification(item.id);
+          }
+        });
+      }
+
+      setNotifications((current) => {
+        const merged = new Map<string, Notification>();
+
+        current.forEach((item) => merged.set(item.id, item));
+        incoming.forEach((item) => merged.set(item.id, item));
+
+        const updated = Array.from(merged.values()).sort(
+          (a, b) =>
+            new Date(b.created_at).getTime() -
+            new Date(a.created_at).getTime()
+        );
+
+        notificationsRef.current = updated;
+        return updated;
+      });
+
+      initializedRef.current = true;
     } catch (error) {
       console.error("Notification loading error:", error);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [registerNewNotification]);
 
   useEffect(() => {
-    loadNotifications();
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    let active = true;
 
-    const interval = window.setInterval(loadNotifications, 30000);
+    const subscribeToNotifications = (userId: string) => {
+      if (channel) {
+        supabase.removeChannel(channel);
+      }
 
-    return () => window.clearInterval(interval);
-  }, [loadNotifications]);
+      channel = supabase
+        .channel(`notifications-${userId}`)
+        .on(
+          "postgres_changes",
+          {
+            event: "INSERT",
+            schema: "public",
+            table: "notifications",
+            filter: `user_id=eq.${userId}`,
+          },
+          (payload) => {
+            const notification = payload.new as Notification;
+
+            if (
+              notificationsRef.current.some(
+                (item) => item.id === notification.id
+              )
+            ) {
+              return;
+            }
+
+            registerNewNotification(notification.id);
+
+            setNotifications((current) => {
+              const updated = [notification, ...current];
+              notificationsRef.current = updated;
+              return updated;
+            });
+          }
+        )
+        .subscribe();
+    };
+
+    const initialize = async () => {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      if (!active) return;
+
+      if (session) {
+        subscribeToNotifications(session.user.id);
+      }
+
+      await loadNotifications();
+    };
+
+    initialize();
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!active) return;
+
+      if (session) {
+        subscribeToNotifications(session.user.id);
+        initializedRef.current = false;
+        loadNotifications();
+      } else {
+        if (channel) {
+          supabase.removeChannel(channel);
+          channel = null;
+        }
+
+        notificationsRef.current = [];
+        setNotifications([]);
+        initializedRef.current = false;
+      }
+    });
+
+    const interval = window.setInterval(() => {
+      loadNotifications();
+    }, 5000);
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+      window.clearInterval(interval);
+
+      if (channel) {
+        supabase.removeChannel(channel);
+      }
+
+      timers.current.forEach((timer) => {
+        window.clearTimeout(timer);
+      });
+
+      timers.current.clear();
+    };
+  }, [loadNotifications, registerNewNotification]);
 
   async function markAsRead(notification: Notification) {
     if (notification.read_at) return;
@@ -91,25 +254,50 @@ export default function NotificationsBell() {
         throw new Error("Could not mark notification as read");
       }
 
-      setNotifications((current) =>
-        current.map((item) =>
+      setNotifications((current) => {
+        const updated = current.map((item) =>
           item.id === notification.id
             ? { ...item, read_at: new Date().toISOString() }
             : item
-        )
-      );
+        );
+
+        notificationsRef.current = updated;
+        return updated;
+      });
     } catch (error) {
       console.error("Notification update error:", error);
     }
   }
 
-  function openNotification(notification: Notification) {
-    markAsRead(notification);
+  async function openNotification(notification: Notification) {
+    await markAsRead(notification);
     setIsOpen(false);
 
-    if (notification.link) {
-      window.location.href = notification.link;
+    if (notification.type === "message" && notification.project_id) {
+      window.dispatchEvent(
+        new CustomEvent("open-project-chat", {
+          detail: {
+            projectId: notification.project_id,
+          },
+        })
+      );
+
+      return;
     }
+
+    if (notification.link) {
+      router.push(notification.link, { scroll: false });
+    }
+  }
+
+  async function toggleNotifications() {
+    if (isOpen) {
+      setIsOpen(false);
+      return;
+    }
+
+    setIsOpen(true);
+    await loadNotifications();
   }
 
   return (
@@ -117,10 +305,7 @@ export default function NotificationsBell() {
       <button
         type="button"
         className="ap-notification-trigger"
-        onClick={() => {
-          setIsOpen(!isOpen);
-          if (!isOpen) loadNotifications();
-        }}
+        onClick={toggleNotifications}
         aria-label={`Notifications, ${unreadCount} unread`}
         aria-expanded={isOpen}
       >
@@ -157,6 +342,7 @@ export default function NotificationsBell() {
           <div className="ap-notification-panel">
             <div className="ap-notification-heading">
               <h3>Notifications</h3>
+
               <button
                 type="button"
                 onClick={loadNotifications}
@@ -174,26 +360,68 @@ export default function NotificationsBell() {
               </p>
             ) : (
               <div className="ap-notification-list">
-                {notifications.map((notification) => (
-                  <button
-                    type="button"
-                    key={notification.id}
-                    className={`ap-notification-item ${
-                      !notification.read_at ? "unread" : ""
-                    }`}
-                    onClick={() => openNotification(notification)}
-                  >
-                    <span className="ap-notification-dot" />
+                {notifications.map((notification) => {
+                  const isNew = newNotificationIds.has(notification.id);
 
-                    <span className="ap-notification-content">
-                      <strong>{notification.title}</strong>
-                      <span>{notification.message}</span>
-                      <small>
-                        {new Date(notification.created_at).toLocaleString()}
-                      </small>
-                    </span>
-                  </button>
-                ))}
+                  return (
+                    <button
+                      type="button"
+                      key={notification.id}
+                      className={`ap-notification-item ${
+                        !notification.read_at ? "unread" : ""
+                      } ${isNew ? "new-arrival" : ""}`}
+                      style={
+                        isNew
+                          ? {
+                              background: "rgba(182, 155, 112, 0.13)",
+                              borderLeft: "3px solid #b69b70",
+                            }
+                          : undefined
+                      }
+                      onClick={() => openNotification(notification)}
+                    >
+                      <span className="ap-notification-dot" />
+
+                      <span className="ap-notification-content">
+                        <strong
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            gap: "10px",
+                          }}
+                        >
+                          {notification.title}
+
+                          {isNew && (
+                            <span
+                              style={{
+                                background: "#b69b70",
+                                color: "#ffffff",
+                                fontSize: "9px",
+                                fontWeight: 700,
+                                letterSpacing: "0.7px",
+                                padding: "3px 6px",
+                                borderRadius: "3px",
+                                flexShrink: 0,
+                              }}
+                            >
+                              NEW
+                            </span>
+                          )}
+                        </strong>
+
+                        <span>{notification.message}</span>
+
+                        <small>
+                          {new Date(
+                            notification.created_at
+                          ).toLocaleString()}
+                        </small>
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>

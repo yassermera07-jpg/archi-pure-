@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -180,6 +181,7 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [openingFile, setOpeningFile] = useState("");
+  const [highlightedProjectId, setHighlightedProjectId] = useState("");
 
   const t = translations[language];
   const isArabic = language === "ar";
@@ -264,6 +266,72 @@ export default function Dashboard() {
       active = false;
     };
   }, [router, t.error]);
+
+  // OPEN THE PROJECT REFERENCED BY A NOTIFICATION
+  useEffect(() => {
+    if (loading || error || projects.length === 0) return;
+
+    const params = new URLSearchParams(window.location.search);
+    const projectId = params.get("openProject");
+
+    if (!projectId) return;
+
+    const projectExists = projects.some(
+      (project) => project.id === projectId
+    );
+
+    if (!projectExists) {
+      params.delete("openProject");
+
+      const remainingQuery = params.toString();
+
+      window.history.replaceState(
+        {},
+        "",
+        `${window.location.pathname}${
+          remainingQuery ? `?${remainingQuery}` : ""
+        }${window.location.hash}`
+      );
+
+      return;
+    }
+
+    setHighlightedProjectId(projectId);
+
+    const timeout = window.setTimeout(() => {
+      const projectElement = document.getElementById(
+        `client-project-${projectId}`
+      );
+
+      if (projectElement) {
+        projectElement.scrollIntoView({
+          behavior: "smooth",
+          block: "center",
+        });
+      }
+
+      params.delete("openProject");
+
+      const remainingQuery = params.toString();
+
+      window.history.replaceState(
+        {},
+        "",
+        `${window.location.pathname}${
+          remainingQuery ? `?${remainingQuery}` : ""
+        }${window.location.hash}`
+      );
+    }, 300);
+
+    const highlightTimeout = window.setTimeout(() => {
+      setHighlightedProjectId("");
+    }, 6500);
+
+    return () => {
+      window.clearTimeout(timeout);
+      window.clearTimeout(highlightTimeout);
+    };
+  }, [loading, error, projects]);
 
   function changeLanguage(newLanguage: Language) {
     setLanguage(newLanguage);
@@ -562,7 +630,12 @@ export default function Dashboard() {
 
                 return (
                   <article
-                    className="dashboard-project-card"
+                    id={`client-project-${project.id}`}
+                    className={`dashboard-project-card ${
+                      highlightedProjectId === project.id
+                        ? "dashboard-project-card-highlighted"
+                        : ""
+                    }`}
                     key={project.id}
                   >
                     <div className="project-card-top">
@@ -1040,12 +1113,28 @@ export default function Dashboard() {
           padding: 30px;
           background: white;
           border: 1px solid #dedbd3;
-          transition: border-color 0.3s, transform 0.3s;
+          transition: border-color 0.3s, transform 0.3s, box-shadow 0.3s;
+          scroll-margin-top: 35px;
         }
 
         .dashboard-project-card:hover {
           border-color: #b69b70;
           transform: translateY(-3px);
+        }
+
+        .dashboard-project-card-highlighted {
+          border-color: #b69b70;
+          box-shadow: 0 0 0 3px rgba(182, 155, 112, 0.28);
+          animation: project-highlight 1.5s ease-in-out 2;
+        }
+
+        @keyframes project-highlight {
+          0%, 100% {
+            box-shadow: 0 0 0 3px rgba(182, 155, 112, 0.28);
+          }
+          50% {
+            box-shadow: 0 0 0 6px rgba(182, 155, 112, 0.12);
+          }
         }
 
         .project-card-top {

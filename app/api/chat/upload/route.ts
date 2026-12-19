@@ -112,10 +112,10 @@ export async function POST(request: Request) {
       );
     }
 
-    // Verify that the project exists.
+    // Get project information.
     const { data: project, error: projectError } = await supabase
       .from("project_submissions")
-      .select("id, user_id")
+      .select("id, user_id, project_name")
       .eq("id", projectId)
       .maybeSingle();
 
@@ -199,16 +199,81 @@ export async function POST(request: Request) {
     if (insertError) {
       console.error("Chat message insert error:", insertError);
 
-      await supabase.storage
-        .from(BUCKET)
-        .remove([uploadedPath]);
+      await supabase.storage.from(BUCKET).remove([uploadedPath]);
 
       uploadedPath = null;
 
       return NextResponse.json(
-        { error: "The attachment uploaded, but the message could not be saved." },
+        {
+          error:
+            "The attachment uploaded, but the message could not be saved.",
+        },
         { status: 500 }
       );
+    }
+
+    // Create a notification for the other side of the conversation.
+    const projectName = project.project_name || "Your project";
+    const notificationText =
+      savedMessage.message || "You received a new attachment.";
+
+    try {
+      if (isAdmin) {
+        // Administrator sent a message: notify the project owner.
+        const { error: notificationError } = await supabase
+          .from("notifications")
+          .insert({
+            user_id: project.user_id,
+            project_id: projectId,
+            title: "New message from Archi Pure",
+            message: `${projectName}: ${notificationText}`,
+            type: "message",
+            link: `/dashboard?openChat=${projectId}`,
+          });
+
+        if (notificationError) {
+          console.error(
+            "Client message notification error:",
+            notificationError
+          );
+        }
+      } else {
+        // Client sent a message: notify all administrators.
+        const { data: administrators, error: administratorsError } =
+          await supabase
+            .from("admin_users")
+            .select("user_id");
+
+        if (administratorsError) {
+          console.error(
+            "Could not retrieve administrators for notification:",
+            administratorsError
+          );
+        } else if (administrators?.length) {
+          const notifications = administrators.map((administrator) => ({
+            user_id: administrator.user_id,
+            project_id: projectId,
+            title: "New project message",
+            message: `${projectName}: ${notificationText}`,
+            type: "message",
+            link: `/admin?openChat=${projectId}`,
+          }));
+
+          const { error: notificationError } = await supabase
+            .from("notifications")
+            .insert(notifications);
+
+          if (notificationError) {
+            console.error(
+              "Admin message notification error:",
+              notificationError
+            );
+          }
+        }
+      }
+    } catch (notificationError) {
+      // Notification failure must not prevent the message from being sent.
+      console.error("Notification creation failed:", notificationError);
     }
 
     return NextResponse.json({
@@ -219,9 +284,7 @@ export async function POST(request: Request) {
     console.error("Chat upload API error:", error);
 
     if (uploadedPath) {
-      await supabase.storage
-        .from(BUCKET)
-        .remove([uploadedPath]);
+      await supabase.storage.from(BUCKET).remove([uploadedPath]);
     }
 
     return NextResponse.json(

@@ -48,6 +48,9 @@ export default function AdminPage() {
   const [error, setError] = useState("");
   const [notification, setNotification] = useState<Notification | null>(null);
   const [updatingProject, setUpdatingProject] = useState<string | null>(null);
+  const [highlightedProjectId, setHighlightedProjectId] = useState<string | null>(
+    null
+  );
 
   const [selectedFiles, setSelectedFiles] = useState<
     Record<string, File | null>
@@ -100,6 +103,58 @@ export default function AdminPage() {
 
     loadProjects();
   }, [router]);
+
+  // Open and highlight the project linked to a notification.
+  useEffect(() => {
+    if (loading || error || projects.length === 0) return;
+
+    const params = new URLSearchParams(window.location.search);
+    const projectId = params.get("openProject");
+
+    if (!projectId) return;
+
+    const projectExists = projects.some(
+      (project) => project.id === projectId
+    );
+
+    if (!projectExists) return;
+
+    setHighlightedProjectId(projectId);
+
+    // Wait for the project cards to render before scrolling.
+    const scrollTimer = window.setTimeout(() => {
+      const projectElement = document.getElementById(
+        `project-${projectId}`
+      );
+
+      if (projectElement) {
+        projectElement.scrollIntoView({
+          behavior: "smooth",
+          block: "center",
+        });
+      }
+
+      // Remove the parameter after opening the project.
+      const updatedUrl = new URL(window.location.href);
+      updatedUrl.searchParams.delete("openProject");
+
+      window.history.replaceState(
+        window.history.state,
+        "",
+        `${updatedUrl.pathname}${updatedUrl.search}${updatedUrl.hash}`
+      );
+    }, 300);
+
+    // Keep the highlight visible briefly.
+    const highlightTimer = window.setTimeout(() => {
+      setHighlightedProjectId(null);
+    }, 6000);
+
+    return () => {
+      window.clearTimeout(scrollTimer);
+      window.clearTimeout(highlightTimer);
+    };
+  }, [loading, error, projects]);
 
   function showNotification(message: string, type: "success" | "error") {
     setNotification({ message, type });
@@ -459,8 +514,17 @@ export default function AdminPage() {
               const clientFiles = project.file_paths || [];
               const deliverables = project.deliverable_paths || [];
 
+              const isHighlighted =
+                highlightedProjectId === project.id;
+
               return (
-                <article className="project-card" key={project.id}>
+                <article
+                  id={`project-${project.id}`}
+                  className={`project-card ${
+                    isHighlighted ? "project-card-highlighted" : ""
+                  }`}
+                  key={project.id}
+                >
                   <div className="project-top">
                     <div>
                       <span className="project-date">
@@ -468,10 +532,12 @@ export default function AdminPage() {
                       </span>
 
                       <h3>
-                        {project.full_name || "Unknown Client"}
+                        {project.project_name || project.full_name || "Untitled Project"}
                       </h3>
 
-                      <p className="client-email">{project.email}</p>
+                      <p className="client-email">
+                        {project.full_name} · {project.email}
+                      </p>
                     </div>
 
                     <div className="status-control">
@@ -880,6 +946,28 @@ export default function AdminPage() {
           background: #fff;
           border: 1px solid #dedbd3;
           padding: 28px;
+          scroll-margin-top: 30px;
+          transition: border-color 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .project-card-highlighted {
+          border-color: #b69b70;
+          box-shadow: 0 0 0 3px rgba(182, 155, 112, 0.22);
+          animation: projectHighlight 1.5s ease-in-out 2;
+        }
+
+        @keyframes projectHighlight {
+          0% {
+            box-shadow: 0 0 0 0 rgba(182, 155, 112, 0.1);
+          }
+
+          50% {
+            box-shadow: 0 0 0 5px rgba(182, 155, 112, 0.3);
+          }
+
+          100% {
+            box-shadow: 0 0 0 3px rgba(182, 155, 112, 0.22);
+          }
         }
 
         .project-top {

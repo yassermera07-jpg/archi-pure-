@@ -1,10 +1,15 @@
-
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
+  process.env.SUPABASE_SERVICE_ROLE_KEY!,
+  {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+    },
+  }
 );
 
 const BUCKET = "Project Files";
@@ -30,7 +35,6 @@ const statusLabels: Record<string, string> = {
   delivered: "Project delivered",
 };
 
-// CREATE NOTIFICATION
 async function createNotification({
   userId,
   projectId,
@@ -60,7 +64,6 @@ async function createNotification({
   }
 }
 
-// VERIFY AUTHENTICATED USER
 async function getAuthenticatedUser(request: Request) {
   const authorization = request.headers.get("Authorization");
 
@@ -82,7 +85,6 @@ async function getAuthenticatedUser(request: Request) {
   return user;
 }
 
-// VERIFY ADMIN
 async function verifyAdmin(userId: string) {
   const { data, error } = await supabase
     .from("admin_users")
@@ -93,7 +95,7 @@ async function verifyAdmin(userId: string) {
   return !error && !!data;
 }
 
-// GET: LOAD ALL CLIENT PROJECTS (ADMIN ONLY)
+// GET: LOAD ALL CLIENT PROJECTS
 export async function GET(request: Request) {
   try {
     const user = await getAuthenticatedUser(request);
@@ -129,7 +131,7 @@ export async function GET(request: Request) {
   }
 }
 
-// PATCH: UPDATE PROJECT STATUS (ADMIN ONLY)
+// PATCH: UPDATE PROJECT STATUS
 export async function PATCH(request: Request) {
   try {
     const user = await getAuthenticatedUser(request);
@@ -155,7 +157,6 @@ export async function PATCH(request: Request) {
       );
     }
 
-    // GET PROJECT OWNER AND CURRENT STATUS
     const { data: existingProject, error: existingError } =
       await supabase
         .from("project_submissions")
@@ -184,7 +185,6 @@ export async function PATCH(request: Request) {
       );
     }
 
-    // NOTIFY CLIENT ONLY WHEN STATUS ACTUALLY CHANGES
     if (
       existingProject.status !== status &&
       existingProject.user_id
@@ -198,7 +198,7 @@ export async function PATCH(request: Request) {
         title: "Project status updated",
         message: `${projectName}: ${statusLabels[status]}.`,
         type: "status",
-        link: "/dashboard",
+        link: `/dashboard?openProject=${projectId}`,
       });
     }
 
@@ -214,7 +214,7 @@ export async function PATCH(request: Request) {
   }
 }
 
-// POST: ADMIN UPLOADS OR AUTHORIZED USERS GENERATE SECURE FILE LINKS
+// POST: UPLOAD DELIVERABLES OR GENERATE SECURE FILE LINKS
 export async function POST(request: Request) {
   try {
     const user = await getAuthenticatedUser(request);
@@ -319,7 +319,6 @@ export async function POST(request: Request) {
         );
       }
 
-      // NOTIFY CLIENT ABOUT NEW DELIVERABLE
       if (project.user_id) {
         const projectName =
           project.project_name?.trim() || "Your project";
@@ -330,7 +329,7 @@ export async function POST(request: Request) {
           title: "New project file available",
           message: `A new file has been uploaded for ${projectName}.`,
           type: "deliverable",
-          link: "/dashboard",
+          link: `/dashboard?openProject=${projectId}`,
         });
       }
 
@@ -342,7 +341,7 @@ export async function POST(request: Request) {
       });
     }
 
-    // AUTHENTICATED CLIENT OR ADMIN: GENERATE A TEMPORARY FILE LINK
+    // GENERATE A TEMPORARY FILE LINK
     const body = await request.json();
 
     const { projectId, filePath, download } = body;
@@ -358,7 +357,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // CHECK PROJECT OWNERSHIP AND FILE MEMBERSHIP
     const { data: project, error: projectError } = await supabase
       .from("project_submissions")
       .select("user_id, file_paths, deliverable_paths")
@@ -372,7 +370,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // CLIENTS CAN ONLY ACCESS THEIR OWN PROJECTS
     if (!isAdmin && project.user_id !== user.id) {
       return NextResponse.json(
         { error: "You do not have access to this project" },

@@ -408,6 +408,7 @@ export default function ProjectChat({ projects, language }: Props) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [userId, setUserId] = useState("");
   const [isAdmin, setIsAdmin] = useState(false);
+  const [authReady, setAuthReady] = useState(false);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
   const [sending, setSending] = useState(false);
@@ -484,6 +485,113 @@ export default function ProjectChat({ projects, language }: Props) {
     (project) => project.id === selectedProject
   );
 
+  // Open a specific conversation when a notification links to
+  // /dashboard?openChat=PROJECT_ID or /admin?openChat=PROJECT_ID.
+  useEffect(() => {
+    if (!portalReady || !authReady || !userId || typeof window === "undefined") {
+      return;
+    }
+
+    const url = new URL(window.location.href);
+    const projectId = url.searchParams.get("openChat");
+
+    if (!projectId) return;
+
+    const targetProject = projects.find((project) => project.id === projectId);
+
+    if (!targetProject) return;
+
+    if (isAdmin) {
+      const targetClient = clientGroups.find((client) =>
+        client.projects.some((project) => project.id === projectId)
+      );
+
+      if (targetClient) {
+        setSelectedClientKey(targetClient.key);
+      }
+      setShowClients(false);
+    } else {
+      setShowClients(false);
+    }
+
+    setSelectedProject(projectId);
+    setShowProjects(false);
+    setMessages([]);
+    setSignedUrls({});
+    setError("");
+    setIsOpen(true);
+
+    url.searchParams.delete("openChat");
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${url.pathname}${url.search}${url.hash}`
+    );
+  }, [portalReady, authReady, userId, projects, clientGroups, isAdmin]);
+
+  // NEW: Open a project conversation directly from the notification bell.
+  useEffect(() => {
+    if (!portalReady || !authReady || !userId) return;
+
+    function handleOpenProjectChat(event: Event) {
+      const customEvent = event as CustomEvent<{
+        projectId: string;
+      }>;
+
+      const projectId = customEvent.detail?.projectId;
+
+      if (!projectId) return;
+
+      const targetProject = projects.find(
+        (project) => project.id === projectId
+      );
+
+      if (!targetProject) return;
+
+      if (isAdmin) {
+        const targetClient = clientGroups.find((client) =>
+          client.projects.some(
+            (project) => project.id === projectId
+          )
+        );
+
+        if (targetClient) {
+          setSelectedClientKey(targetClient.key);
+        }
+
+        setShowClients(false);
+      } else {
+        setShowClients(false);
+      }
+
+      setSelectedProject(projectId);
+      setShowProjects(false);
+      setMessages([]);
+      setSignedUrls({});
+      setError("");
+      setIsOpen(true);
+    }
+
+    window.addEventListener(
+      "open-project-chat",
+      handleOpenProjectChat
+    );
+
+    return () => {
+      window.removeEventListener(
+        "open-project-chat",
+        handleOpenProjectChat
+      );
+    };
+  }, [
+    portalReady,
+    authReady,
+    userId,
+    projects,
+    clientGroups,
+    isAdmin,
+  ]);
+
   useEffect(() => {
     let active = true;
 
@@ -497,6 +605,7 @@ export default function ProjectChat({ projects, language }: Props) {
 
       if (userError || !user) {
         setError(t.error);
+        setAuthReady(true);
         return;
       }
 
@@ -514,6 +623,7 @@ export default function ProjectChat({ projects, language }: Props) {
         console.error("Admin verification error:", adminError);
         setIsAdmin(false);
         setShowClients(false);
+        setAuthReady(true);
         return;
       }
 
@@ -522,6 +632,7 @@ export default function ProjectChat({ projects, language }: Props) {
       setIsAdmin(admin);
       setShowClients(admin);
       setShowProjects(true);
+      setAuthReady(true);
     }
 
     getUser();
@@ -793,22 +904,42 @@ export default function ProjectChat({ projects, language }: Props) {
     setSending(true);
     setError("");
 
-    const { error: sendError } = await supabase
-      .from("project_messages")
-      .insert({
-        project_id: selectedProject,
-        sender_id: userId,
-        message: cleanMessage,
+    try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      if (!session?.access_token) {
+        throw new Error("Your session has expired.");
+      }
+
+      const response = await fetch("/api/chat/message", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({
+          projectId: selectedProject,
+          message: cleanMessage,
+        }),
       });
 
-    if (sendError) {
-      console.error("Chat sending error:", sendError);
-      setError(t.error);
-    } else {
-      setMessage("");
-    }
+      const result = await response.json();
 
-    setSending(false);
+      if (!response.ok) {
+        throw new Error(result.error || t.error);
+      }
+
+      setMessage("");
+    } catch (sendError) {
+      console.error("Chat sending error:", sendError);
+      setError(
+        sendError instanceof Error ? sendError.message : t.error
+      );
+    } finally {
+      setSending(false);
+    }
   }
 
   async function uploadAttachment(file: File) {
@@ -1408,7 +1539,6 @@ export default function ProjectChat({ projects, language }: Props) {
                   })
                 )}
 
-                {/* Scroll target: always after the last message */}
                 <div ref={messagesEndRef} />
               </div>
 
@@ -1543,9 +1673,7 @@ export default function ProjectChat({ projects, language }: Props) {
           )}
         </section>
       )}
-
-      {/* IMPORTANT: global styles are required for VoiceNotePlayer */}
-      <style jsx global>{`
+            <style jsx global>{`
         .messenger-chat {
           position: fixed;
           right: 28px;
