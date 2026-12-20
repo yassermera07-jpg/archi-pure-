@@ -1,3 +1,4 @@
+
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 
@@ -12,11 +13,17 @@ async function authenticate(request: Request) {
     return null;
   }
 
-  const token = authHeader.substring(7);
+  const token = authHeader.slice(7);
 
   const authClient = createClient(
     supabaseUrl,
-    supabaseAnonKey
+    supabaseAnonKey,
+    {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+      },
+    }
   );
 
   const {
@@ -31,6 +38,20 @@ async function authenticate(request: Request) {
   return user;
 }
 
+function getAdminClient() {
+  return createClient(
+    supabaseUrl,
+    serviceRoleKey,
+    {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+      },
+    }
+  );
+}
+
+// GET: LOAD ONLY THE AUTHENTICATED USER'S NOTIFICATIONS
 export async function GET(request: Request) {
   try {
     const user = await authenticate(request);
@@ -42,10 +63,7 @@ export async function GET(request: Request) {
       );
     }
 
-    const adminClient = createClient(
-      supabaseUrl,
-      serviceRoleKey
-    );
+    const adminClient = getAdminClient();
 
     const { data, error } = await adminClient
       .from("notifications")
@@ -54,7 +72,14 @@ export async function GET(request: Request) {
       .order("created_at", { ascending: false })
       .limit(50);
 
-    if (error) throw error;
+    if (error) {
+      console.error("Notifications GET error:", error);
+
+      return NextResponse.json(
+        { error: "Could not load notifications" },
+        { status: 500 }
+      );
+    }
 
     return NextResponse.json({
       notifications: data || [],
@@ -63,12 +88,13 @@ export async function GET(request: Request) {
     console.error("Notifications GET error:", error);
 
     return NextResponse.json(
-      { error: "Could not load notifications" },
+      { error: "Server error" },
       { status: 500 }
     );
   }
 }
 
+// PATCH: MARK ONE NOTIFICATION AS READ
 export async function PATCH(request: Request) {
   try {
     const user = await authenticate(request);
@@ -80,34 +106,18 @@ export async function PATCH(request: Request) {
       );
     }
 
-    const body = await request.json();
+    let body: { notificationId?: unknown };
 
-    const adminClient = createClient(
-      supabaseUrl,
-      serviceRoleKey
-    );
-
-    // Mark every unread notification belonging to this user as read.
-    if (body.markAllRead === true) {
-      const { data, error } = await adminClient
-        .from("notifications")
-        .update({
-          read_at: new Date().toISOString(),
-        })
-        .eq("user_id", user.id)
-        .is("read_at", null)
-        .select("id");
-
-      if (error) throw error;
-
-      return NextResponse.json({
-        success: true,
-        updated: data?.length || 0,
-      });
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json(
+        { error: "Invalid request body" },
+        { status: 400 }
+      );
     }
 
-    // Keep individual notification marking supported.
-    const notificationId = body.notificationId;
+    const notificationId = body?.notificationId;
 
     if (
       typeof notificationId !== "string" ||
@@ -121,6 +131,8 @@ export async function PATCH(request: Request) {
       );
     }
 
+    const adminClient = getAdminClient();
+
     const { data, error } = await adminClient
       .from("notifications")
       .update({
@@ -128,10 +140,17 @@ export async function PATCH(request: Request) {
       })
       .eq("id", notificationId)
       .eq("user_id", user.id)
-      .select()
+      .select("id, read_at")
       .maybeSingle();
 
-    if (error) throw error;
+    if (error) {
+      console.error("Notifications PATCH error:", error);
+
+      return NextResponse.json(
+        { error: "Could not update notification" },
+        { status: 500 }
+      );
+    }
 
     if (!data) {
       return NextResponse.json(
@@ -141,13 +160,14 @@ export async function PATCH(request: Request) {
     }
 
     return NextResponse.json({
+      success: true,
       notification: data,
     });
   } catch (error) {
     console.error("Notifications PATCH error:", error);
 
     return NextResponse.json(
-      { error: "Could not update notification" },
+      { error: "Server error" },
       { status: 500 }
     );
   }
