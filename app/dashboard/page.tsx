@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -178,6 +179,7 @@ export default function Dashboard() {
   const [language, setLanguage] = useState<Language>("fr");
   const [projects, setProjects] = useState<Project[]>([]);
   const [userEmail, setUserEmail] = useState("");
+  const [userId, setUserId] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [openingFile, setOpeningFile] = useState("");
@@ -238,6 +240,7 @@ export default function Dashboard() {
       }
 
       setUserEmail(user.email || "");
+      setUserId(user.id);
 
       const { data, error: projectsError } = await supabase
         .from("project_submissions")
@@ -267,46 +270,122 @@ export default function Dashboard() {
     };
   }, [router, t.error]);
 
+  // Automatically refresh project status and deliverables.
+  useEffect(() => {
+    if (!userId) return;
+
+    let active = true;
+    let fetching = false;
+
+    const refreshProjects = async () => {
+      if (fetching || document.visibilityState === "hidden") return;
+
+      fetching = true;
+
+      try {
+        const { data, error: refreshError } = await supabase
+          .from("project_submissions")
+          .select(
+            "id, project_name, created_at, status, project_details, deliverable_paths"
+          )
+          .eq("user_id", userId)
+          .order("created_at", { ascending: false });
+
+        if (!active) return;
+
+        if (refreshError) {
+          console.error("Project refresh error:", refreshError);
+          return;
+        }
+
+        setProjects((data || []) as Project[]);
+      } catch (refreshError) {
+        console.error("Project refresh error:", refreshError);
+      } finally {
+        fetching = false;
+      }
+    };
+
+    const interval = window.setInterval(refreshProjects, 5000);
+
+    window.addEventListener("focus", refreshProjects);
+
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+      window.removeEventListener("focus", refreshProjects);
+    };
+  }, [userId]);
+
+  // Open and highlight projects from notification clicks or dashboard links.
   useEffect(() => {
     if (loading || error || projects.length === 0) return;
+
+    let highlightTimeout: number | undefined;
+    let scrollTimeout: number | undefined;
+
+    const focusProject = (projectId: string) => {
+      const projectExists = projects.some(
+        (project) => project.id === projectId
+      );
+
+      if (!projectExists) return;
+
+      setHighlightedProjectId(projectId);
+
+      if (scrollTimeout) {
+        window.clearTimeout(scrollTimeout);
+      }
+
+      if (highlightTimeout) {
+        window.clearTimeout(highlightTimeout);
+      }
+
+      scrollTimeout = window.setTimeout(() => {
+        const projectElement = document.getElementById(
+          `client-project-${projectId}`
+        );
+
+        if (projectElement) {
+          projectElement.scrollIntoView({
+            behavior: "smooth",
+            block: "center",
+          });
+        }
+      }, 200);
+
+      highlightTimeout = window.setTimeout(() => {
+        setHighlightedProjectId("");
+      }, 6500);
+    };
+
+    const handleOpenProjectDetails = (event: Event) => {
+      const customEvent = event as CustomEvent<{
+        projectId?: string;
+      }>;
+
+      const projectId = customEvent.detail?.projectId;
+
+      if (projectId) {
+        focusProject(projectId);
+      }
+    };
+
+    window.addEventListener(
+      "open-project-details",
+      handleOpenProjectDetails
+    );
 
     const params = new URLSearchParams(window.location.search);
     const projectId = params.get("openProject");
 
-    if (!projectId) return;
-
-    const projectExists = projects.some(
-      (project) => project.id === projectId
-    );
-
-    if (!projectExists) {
-      params.delete("openProject");
-
-      const remainingQuery = params.toString();
-
-      window.history.replaceState(
-        {},
-        "",
-        `${window.location.pathname}${
-          remainingQuery ? `?${remainingQuery}` : ""
-        }${window.location.hash}`
+    if (projectId) {
+      const projectExists = projects.some(
+        (project) => project.id === projectId
       );
 
-      return;
-    }
-
-    setHighlightedProjectId(projectId);
-
-    const timeout = window.setTimeout(() => {
-      const projectElement = document.getElementById(
-        `client-project-${projectId}`
-      );
-
-      if (projectElement) {
-        projectElement.scrollIntoView({
-          behavior: "smooth",
-          block: "center",
-        });
+      if (projectExists) {
+        focusProject(projectId);
       }
 
       params.delete("openProject");
@@ -320,15 +399,21 @@ export default function Dashboard() {
           remainingQuery ? `?${remainingQuery}` : ""
         }${window.location.hash}`
       );
-    }, 300);
-
-    const highlightTimeout = window.setTimeout(() => {
-      setHighlightedProjectId("");
-    }, 6500);
+    }
 
     return () => {
-      window.clearTimeout(timeout);
-      window.clearTimeout(highlightTimeout);
+      window.removeEventListener(
+        "open-project-details",
+        handleOpenProjectDetails
+      );
+
+      if (scrollTimeout) {
+        window.clearTimeout(scrollTimeout);
+      }
+
+      if (highlightTimeout) {
+        window.clearTimeout(highlightTimeout);
+      }
     };
   }, [loading, error, projects]);
 

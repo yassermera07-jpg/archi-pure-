@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -94,10 +95,17 @@ export default function ProjectActivityTimeline({
 
   useEffect(() => {
     let active = true;
+    let isLoading = false;
 
-    async function loadActivity() {
-      setLoading(true);
-      setError(false);
+    async function loadActivity(showLoading = false) {
+      if (isLoading) return;
+
+      isLoading = true;
+
+      if (showLoading && active) {
+        setLoading(true);
+        setError(false);
+      }
 
       try {
         const {
@@ -130,6 +138,7 @@ export default function ProjectActivityTimeline({
           setActivities(
             Array.isArray(result.activities) ? result.activities : []
           );
+          setError(false);
         }
       } catch (err) {
         console.error("Project activity loading error:", err);
@@ -138,16 +147,43 @@ export default function ProjectActivityTimeline({
           setError(true);
         }
       } finally {
-        if (active) {
+        isLoading = false;
+
+        if (active && showLoading) {
           setLoading(false);
         }
       }
     }
 
-    loadActivity();
+    // Initial activity loading.
+    loadActivity(true);
+
+    // Listen for new activity records in realtime.
+    const channel = supabase
+      .channel(`project-activity-${projectId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "project_activity",
+          filter: `project_id=eq.${projectId}`,
+        },
+        () => {
+          loadActivity();
+        }
+      )
+      .subscribe();
+
+    // Fallback refresh in case realtime is temporarily unavailable.
+    const interval = window.setInterval(() => {
+      loadActivity();
+    }, 5000);
 
     return () => {
       active = false;
+      window.clearInterval(interval);
+      supabase.removeChannel(channel);
     };
   }, [projectId]);
 

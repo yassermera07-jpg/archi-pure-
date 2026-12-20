@@ -1,3 +1,4 @@
+
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 
@@ -12,40 +13,207 @@ const supabase = createClient(
   }
 );
 
-export async function POST(request: Request) {
-  try {
-    const authorization = request.headers.get("authorization");
+const TEN_MINUTES = 10 * 60 * 1000;
 
-    if (!authorization?.startsWith("Bearer ")) {
+const MESSAGE_FIELDS =
+  "id, project_id, sender_id, message, created_at, read_at, attachment_path, attachment_type, attachment_name, edited_at, reply_to_message_id, deleted_at";
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function authenticate(request: Request) {
+  const authorization = request.headers.get("authorization");
+
+  if (!authorization?.startsWith("Bearer ")) {
+    return {
+      user: null,
+      error: NextResponse.json(
+        { error: "You must be logged in." },
+        { status: 401 }
+      ),
+    };
+  }
+
+  const token = authorization.slice(7);
+
+  const {
+    data: { user },
+    error,
+  } = await supabase.auth.getUser(token);
+
+  if (error || !user) {
+    return {
+      user: null,
+      error: NextResponse.json(
+        { error: "Invalid or expired session." },
+        { status: 401 }
+      ),
+    };
+  }
+
+  return { user, error: null };
+}
+
+async function verifyProjectAccess(
+  projectId: string,
+  userId: string
+) {
+  const { data: project, error: projectError } = await supabase
+    .from("project_submissions")
+    .select("id, user_id, project_name")
+    .eq("id", projectId)
+    .maybeSingle();
+
+  if (projectError || !project) {
+    return {
+      project: null,
+      isAdmin: false,
+      error: NextResponse.json(
+        { error: "Project not found." },
+        { status: 404 }
+      ),
+    };
+  }
+
+  const { data: admin, error: adminError } = await supabase
+    .from("admin_users")
+    .select("user_id")
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (adminError) {
+    console.error("Admin verification error:", adminError);
+
+    return {
+      project: null,
+      isAdmin: false,
+      error: NextResponse.json(
+        { error: "Could not verify your account permissions." },
+        { status: 500 }
+      ),
+    };
+  }
+
+  const isAdmin = Boolean(admin);
+  const isOwner = project.user_id === userId;
+
+  if (!isAdmin && !isOwner) {
+    return {
+      project: null,
+      isAdmin: false,
+      error: NextResponse.json(
+        { error: "You are not authorized to access this project." },
+        { status: 403 }
+      ),
+    };
+  }
+
+  return {
+    project,
+    isAdmin,
+    error: null,
+  };
+}
+
+async function getEditableMessage(
+  messageId: string,
+  userId: string
+) {
+  const { data: message, error } = await supabase
+    .from("project_messages")
+    .select("*")
+    .eq("id", messageId)
+    .maybeSingle();
+
+  if (error || !message) {
+    return {
+      message: null,
+      error: NextResponse.json(
+        { error: "Message not found." },
+        { status: 404 }
+      ),
+    };
+  }
+
+  if (message.sender_id !== userId) {
+    return {
+      message: null,
+      error: NextResponse.json(
+        { error: "You can only modify your own messages." },
+        { status: 403 }
+      ),
+    };
+  }
+
+  if (message.deleted_at) {
+    return {
+      message: null,
+      error: NextResponse.json(
+        { error: "This message has already been deleted." },
+        { status: 409 }
+      ),
+    };
+  }
+
+  const createdAt = new Date(message.created_at).getTime();
+  const elapsed = Date.now() - createdAt;
+
+  if (
+    !Number.isFinite(createdAt) ||
+    elapsed < 0 ||
+    elapsed > TEN_MINUTES
+  ) {
+    return {
+      message: null,
+      error: NextResponse.json(
+        {
+          error:
+            "Messages can only be edited or deleted within 10 minutes.",
+        },
+        { status: 403 }
+      ),
+    };
+  }
+
+  return { message, error: null };
+}
+
+function getTimeWindow() {
+  const now = new Date();
+
+  return {
+    now: now.toISOString(),
+    cutoff: new Date(
+      now.getTime() - TEN_MINUTES
+    ).toISOString(),
+  };
+}
+
+// SEND A MESSAGE OR REPLY
+export async function POST(request: Request): Promise<Response> {
+  try {
+    const { user, error: authResponse } =
+      await authenticate(request);
+
+    if (authResponse) return authResponse;
+
+    if (!user) {
       return NextResponse.json(
         { error: "You must be logged in." },
         { status: 401 }
       );
     }
 
-    const token = authorization.slice(7);
-
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser(token);
-
-    if (authError || !user) {
-      return NextResponse.json(
-        { error: "Invalid or expired session." },
-        { status: 401 }
-      );
-    }
-
     const body = await request.json();
-    const projectId = String(body.projectId || "").trim();
-    const message = String(body.message || "").trim();
 
-    if (
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-        projectId
-      )
-    ) {
+    const projectId = String(body?.projectId || "").trim();
+    const message = String(body?.message || "").trim();
+
+    const replyToMessageId = body?.replyToMessageId
+      ? String(body.replyToMessageId).trim()
+      : null;
+
+    if (!UUID_REGEX.test(projectId)) {
       return NextResponse.json(
         { error: "Invalid project ID." },
         { status: 400 }
@@ -54,62 +222,71 @@ export async function POST(request: Request) {
 
     if (!message || message.length > 5000) {
       return NextResponse.json(
-        { error: "Messages must contain between 1 and 5000 characters." },
+        {
+          error:
+            "Messages must contain between 1 and 5000 characters.",
+        },
         { status: 400 }
       );
     }
 
-    const { data: project, error: projectError } = await supabase
-      .from("project_submissions")
-      .select("id, user_id, project_name")
-      .eq("id", projectId)
-      .maybeSingle();
+    const {
+      project,
+      isAdmin,
+      error: accessError,
+    } = await verifyProjectAccess(projectId, user.id);
 
-    if (projectError || !project) {
+    if (accessError) return accessError;
+
+    if (!project) {
       return NextResponse.json(
         { error: "Project not found." },
         { status: 404 }
       );
     }
 
-    const { data: admin, error: adminError } = await supabase
-      .from("admin_users")
-      .select("user_id")
-      .eq("user_id", user.id)
-      .maybeSingle();
+    if (replyToMessageId) {
+      if (!UUID_REGEX.test(replyToMessageId)) {
+        return NextResponse.json(
+          { error: "Invalid reply message ID." },
+          { status: 400 }
+        );
+      }
 
-    if (adminError) {
-      console.error("Admin verification error:", adminError);
-      return NextResponse.json(
-        { error: "Could not verify your account permissions." },
-        { status: 500 }
-      );
+      const { data: originalMessage, error: replyError } =
+        await supabase
+          .from("project_messages")
+          .select("id, project_id")
+          .eq("id", replyToMessageId)
+          .eq("project_id", projectId)
+          .maybeSingle();
+
+      if (replyError || !originalMessage) {
+        return NextResponse.json(
+          {
+            error:
+              "The message you are replying to was not found.",
+          },
+          { status: 404 }
+        );
+      }
     }
 
-    const isAdmin = Boolean(admin);
-    const isOwner = project.user_id === user.id;
-
-    if (!isAdmin && !isOwner) {
-      return NextResponse.json(
-        { error: "You are not authorized to access this project." },
-        { status: 403 }
-      );
-    }
-
-    const { data: savedMessage, error: insertError } = await supabase
-      .from("project_messages")
-      .insert({
-        project_id: projectId,
-        sender_id: user.id,
-        message,
-      })
-      .select(
-        "id, project_id, sender_id, message, created_at, read_at, attachment_path, attachment_type, attachment_name"
-      )
-      .single();
+    const { data: savedMessage, error: insertError } =
+      await supabase
+        .from("project_messages")
+        .insert({
+          project_id: projectId,
+          sender_id: user.id,
+          message,
+          reply_to_message_id: replyToMessageId,
+        })
+        .select(MESSAGE_FIELDS)
+        .single();
 
     if (insertError) {
       console.error("Chat message insert error:", insertError);
+
       return NextResponse.json(
         { error: "Your message could not be sent." },
         { status: 500 }
@@ -118,7 +295,6 @@ export async function POST(request: Request) {
 
     const projectName = project.project_name || "Your project";
 
-    // Notify the other side. A notification failure must not undo the message.
     try {
       if (isAdmin) {
         const { error: notificationError } = await supabase
@@ -139,10 +315,12 @@ export async function POST(request: Request) {
           );
         }
       } else {
-        const { data: administrators, error: administratorsError } =
-          await supabase
-            .from("admin_users")
-            .select("user_id");
+        const {
+          data: administrators,
+          error: administratorsError,
+        } = await supabase
+          .from("admin_users")
+          .select("user_id");
 
         if (administratorsError) {
           console.error(
@@ -150,14 +328,16 @@ export async function POST(request: Request) {
             administratorsError
           );
         } else if (administrators?.length) {
-          const notifications = administrators.map((administrator) => ({
-            user_id: administrator.user_id,
-            project_id: projectId,
-            title: "New project message",
-            message: `${projectName}: ${message}`,
-            type: "message",
-            link: `/admin?openChat=${projectId}`,
-          }));
+          const notifications = administrators.map(
+            (administrator) => ({
+              user_id: administrator.user_id,
+              project_id: projectId,
+              title: "New project message",
+              message: `${projectName}: ${message}`,
+              type: "message",
+              link: `/admin?openChat=${projectId}`,
+            })
+          );
 
           const { error: notificationError } = await supabase
             .from("notifications")
@@ -172,7 +352,10 @@ export async function POST(request: Request) {
         }
       }
     } catch (notificationError) {
-      console.error("Notification creation failed:", notificationError);
+      console.error(
+        "Notification creation failed:",
+        notificationError
+      );
     }
 
     return NextResponse.json({
@@ -184,6 +367,227 @@ export async function POST(request: Request) {
 
     return NextResponse.json(
       { error: "Something went wrong while sending your message." },
+      { status: 500 }
+    );
+  }
+}
+
+// EDIT YOUR OWN MESSAGE
+export async function PATCH(request: Request): Promise<Response> {
+  try {
+    const { user, error: authResponse } =
+      await authenticate(request);
+
+    if (authResponse) return authResponse;
+
+    if (!user) {
+      return NextResponse.json(
+        { error: "You must be logged in." },
+        { status: 401 }
+      );
+    }
+
+    const body = await request.json();
+
+    const messageId = String(body?.messageId || "").trim();
+    const newMessage = String(body?.message || "").trim();
+
+    if (!UUID_REGEX.test(messageId)) {
+      return NextResponse.json(
+        { error: "Invalid message ID." },
+        { status: 400 }
+      );
+    }
+
+    if (!newMessage || newMessage.length > 5000) {
+      return NextResponse.json(
+        {
+          error:
+            "Messages must contain between 1 and 5000 characters.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const {
+      message: existingMessage,
+      error: messageError,
+    } = await getEditableMessage(messageId, user.id);
+
+    if (messageError) return messageError;
+
+    if (!existingMessage) {
+      return NextResponse.json(
+        { error: "Message not found." },
+        { status: 404 }
+      );
+    }
+
+    const { error: accessError } = await verifyProjectAccess(
+      existingMessage.project_id,
+      user.id
+    );
+
+    if (accessError) return accessError;
+
+    const { now, cutoff } = getTimeWindow();
+
+    const { data: updatedMessage, error: updateError } =
+      await supabase
+        .from("project_messages")
+        .update({
+          message: newMessage,
+          edited_at: now,
+        })
+        .eq("id", messageId)
+        .eq("sender_id", user.id)
+        .is("deleted_at", null)
+        .gte("created_at", cutoff)
+        .lte("created_at", now)
+        .select(MESSAGE_FIELDS)
+        .maybeSingle();
+
+    if (updateError) {
+      console.error("Message edit error:", updateError);
+
+      return NextResponse.json(
+        { error: "Your message could not be edited." },
+        { status: 500 }
+      );
+    }
+
+    if (!updatedMessage) {
+      return NextResponse.json(
+        {
+          error:
+            "The message can no longer be edited. The 10-minute editing window may have expired.",
+        },
+        { status: 403 }
+      );
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: updatedMessage,
+    });
+  } catch (error) {
+    console.error("Message edit API error:", error);
+
+    return NextResponse.json(
+      { error: "Something went wrong while editing your message." },
+      { status: 500 }
+    );
+  }
+}
+
+// SOFT DELETE YOUR OWN MESSAGE
+export async function DELETE(request: Request): Promise<Response> {
+  try {
+    const { user, error: authResponse } =
+      await authenticate(request);
+
+    if (authResponse) return authResponse;
+
+    if (!user) {
+      return NextResponse.json(
+        { error: "You must be logged in." },
+        { status: 401 }
+      );
+    }
+
+    const body = await request.json();
+    const messageId = String(body?.messageId || "").trim();
+
+    if (!UUID_REGEX.test(messageId)) {
+      return NextResponse.json(
+        { error: "Invalid message ID." },
+        { status: 400 }
+      );
+    }
+
+    const {
+      message: existingMessage,
+      error: messageError,
+    } = await getEditableMessage(messageId, user.id);
+
+    if (messageError) return messageError;
+
+    if (!existingMessage) {
+      return NextResponse.json(
+        { error: "Message not found." },
+        { status: 404 }
+      );
+    }
+
+    const { error: accessError } = await verifyProjectAccess(
+      existingMessage.project_id,
+      user.id
+    );
+
+    if (accessError) return accessError;
+
+    const { now, cutoff } = getTimeWindow();
+    const attachmentPath = existingMessage.attachment_path;
+
+    const { data: deletedMessage, error: deleteError } =
+      await supabase
+        .from("project_messages")
+        .update({
+          message: "[deleted]",
+          deleted_at: now,
+          attachment_path: null,
+          attachment_type: null,
+          attachment_name: null,
+        })
+        .eq("id", messageId)
+        .eq("sender_id", user.id)
+        .is("deleted_at", null)
+        .gte("created_at", cutoff)
+        .lte("created_at", now)
+        .select(MESSAGE_FIELDS)
+        .maybeSingle();
+
+    if (deleteError) {
+      console.error("Message soft delete error:", deleteError);
+
+      return NextResponse.json(
+        { error: "Your message could not be deleted." },
+        { status: 500 }
+      );
+    }
+
+    if (!deletedMessage) {
+      return NextResponse.json(
+        {
+          error:
+            "The message can no longer be deleted. The 10-minute deletion window may have expired.",
+        },
+        { status: 403 }
+      );
+    }
+
+    if (attachmentPath) {
+      const { error: storageError } = await supabase.storage
+        .from("chat-attachments")
+        .remove([attachmentPath]);
+
+      if (storageError) {
+        console.error(
+          "Deleted message attachment cleanup error:",
+          storageError
+        );
+      }
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: deletedMessage,
+    });
+  } catch (error) {
+    console.error("Message delete API error:", error);
+
+    return NextResponse.json(
+      { error: "Something went wrong while deleting your message." },
       { status: 500 }
     );
   }

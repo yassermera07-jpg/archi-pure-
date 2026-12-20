@@ -1,3 +1,4 @@
+
 "use client";
 
 import {
@@ -283,6 +284,20 @@ export default function NotificationsBell() {
       );
 
       return;
+    }
+
+    if (notification.project_id) {
+      if (window.location.pathname === "/dashboard") {
+        window.dispatchEvent(
+          new CustomEvent("open-project-details", {
+            detail: {
+              projectId: notification.project_id,
+            },
+          })
+        );
+
+        return;
+      }
     }
 
     if (notification.link) {
