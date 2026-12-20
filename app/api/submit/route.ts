@@ -15,11 +15,144 @@ const supabase = createClient(
 );
 
 const BUCKET = "Project Files";
-const MAX_SIZE = 20 * 1024 * 1024;
+
+const MAX_FILE_SIZE = 20 * 1024 * 1024;
+const MAX_TOTAL_SIZE = 100 * 1024 * 1024;
+const MAX_FILES = 10;
+
+const MAX_LENGTHS = {
+  name: 120,
+  email: 254,
+  phone: 40,
+  projectName: 120,
+  projectType: 80,
+  location: 200,
+  budget: 100,
+  description: 10000,
+};
+
+type UploadFile = {
+  file: File;
+  category: "plans" | "images";
+  extension: string;
+};
+
+function getText(formData: FormData, key: string): string {
+  const value = formData.get(key);
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function validateText(
+  value: string,
+  maxLength: number,
+  fieldName: string
+): string | null {
+  if (value.length > maxLength) {
+    return `${fieldName} must be ${maxLength} characters or fewer.`;
+  }
+
+  return null;
+}
+
+function getExtension(fileName: string): string {
+  return fileName.split(".").pop()?.toLowerCase() || "";
+}
+
+async function validateFileSignature(
+  file: File,
+  extension: string
+): Promise<boolean> {
+  const bytes = new Uint8Array(await file.slice(0, 8192).arrayBuffer());
+
+  if (bytes.length === 0) {
+    return false;
+  }
+
+  // JPEG
+  if (["jpg", "jpeg"].includes(extension)) {
+    return (
+      bytes.length >= 3 &&
+      bytes[0] === 0xff &&
+      bytes[1] === 0xd8 &&
+      bytes[2] === 0xff
+    );
+  }
+
+  // PNG
+  if (extension === "png") {
+    return (
+      bytes.length >= 8 &&
+      bytes[0] === 0x89 &&
+      bytes[1] === 0x50 &&
+      bytes[2] === 0x4e &&
+      bytes[3] === 0x47 &&
+      bytes[4] === 0x0d &&
+      bytes[5] === 0x0a &&
+      bytes[6] === 0x1a &&
+      bytes[7] === 0x0a
+    );
+  }
+
+  // WEBP
+  if (extension === "webp") {
+    return (
+      bytes.length >= 12 &&
+      String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" &&
+      String.fromCharCode(...bytes.slice(8, 12)) === "WEBP"
+    );
+  }
+
+  // PDF
+  if (extension === "pdf") {
+    return new TextDecoder()
+      .decode(bytes.slice(0, 1024))
+      .includes("%PDF-");
+  }
+
+  // DWG
+  if (extension === "dwg") {
+    const signature = String.fromCharCode(...bytes.slice(0, 6));
+    return /^AC10\d{2}$/.test(signature);
+  }
+
+  // DXF - ASCII or binary DXF
+  if (extension === "dxf") {
+    const binarySignature = "AutoCAD Binary DXF\r\n\u001a\u0000";
+
+    const beginning = new TextDecoder()
+      .decode(bytes)
+      .replace(/^\uFEFF/, "")
+      .trimStart();
+
+    return (
+      beginning.startsWith(binarySignature) ||
+      (/^0\s*[\r\n]+\s*SECTION\b/i.test(beginning) &&
+        /\$ACADVER/i.test(beginning))
+    );
+  }
+
+  return false;
+}
+
+async function removeUploadedFiles(paths: string[]) {
+  if (paths.length === 0) return;
+
+  const { error } = await supabase.storage
+    .from(BUCKET)
+    .remove(paths);
+
+  if (error) {
+    console.error("Failed to clean up uploaded files:", error);
+  }
+}
 
 export async function POST(request: Request) {
+  const uploadedPaths: string[] = [];
+  let submissionSaved = false;
+
   try {
-    // Require a valid logged-in client
+    // 1. Authenticate the client.
+
     const authorization = request.headers.get("Authorization");
 
     if (!authorization || !/^Bearer\s+\S+$/i.test(authorization)) {
@@ -45,18 +178,21 @@ export async function POST(request: Request) {
     }
 
     const userId = authData.user.id;
+
+    // 2. Read and validate form data.
+
     const formData = await request.formData();
 
-    const name = String(formData.get("name") || "").trim();
-    const email = String(formData.get("email") || "").trim();
-    const phone = String(formData.get("phone") || "").trim();
-    const projectName = String(formData.get("projectName") || "").trim();
+    const name = getText(formData, "name");
+    const email = getText(formData, "email").toLowerCase();
+    const phone = getText(formData, "phone");
+    const projectName = getText(formData, "projectName");
 
     const projectDetails = {
-      projectType: String(formData.get("projectType") || ""),
-      location: String(formData.get("location") || ""),
-      budget: String(formData.get("budget") || ""),
-      description: String(formData.get("description") || ""),
+      projectType: getText(formData, "projectType"),
+      location: getText(formData, "location"),
+      budget: getText(formData, "budget"),
+      description: getText(formData, "description"),
     };
 
     if (!name || !email || !phone || !projectName) {
@@ -69,48 +205,121 @@ export async function POST(request: Request) {
       );
     }
 
-    if (projectName.length > 120) {
-      return NextResponse.json(
-        { error: "Project name must be 120 characters or fewer." },
-        { status: 400 }
-      );
-    }
-
-    if (!projectDetails.projectType || !projectDetails.description.trim()) {
+    if (
+      !projectDetails.projectType ||
+      !projectDetails.description
+    ) {
       return NextResponse.json(
         { error: "Project type and description are required." },
         { status: 400 }
       );
     }
 
+    const fieldsToValidate = [
+      [name, MAX_LENGTHS.name, "Name"],
+      [email, MAX_LENGTHS.email, "Email"],
+      [phone, MAX_LENGTHS.phone, "Phone"],
+      [projectName, MAX_LENGTHS.projectName, "Project name"],
+      [
+        projectDetails.projectType,
+        MAX_LENGTHS.projectType,
+        "Project type",
+      ],
+      [
+        projectDetails.location,
+        MAX_LENGTHS.location,
+        "Location",
+      ],
+      [projectDetails.budget, MAX_LENGTHS.budget, "Budget"],
+      [
+        projectDetails.description,
+        MAX_LENGTHS.description,
+        "Description",
+      ],
+    ] as const;
+
+    for (const [value, maxLength, fieldName] of fieldsToValidate) {
+      const validationError = validateText(
+        value,
+        maxLength,
+        fieldName
+      );
+
+      if (validationError) {
+        return NextResponse.json(
+          { error: validationError },
+          { status: 400 }
+        );
+      }
+    }
+
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (!emailPattern.test(email)) {
+      return NextResponse.json(
+        { error: "Please enter a valid email address." },
+        { status: 400 }
+      );
+    }
+
+    // 3. Collect uploaded files.
+
     const plans = formData
       .getAll("plans")
       .filter(
-        (file): file is File => file instanceof File && file.size > 0
+        (file): file is File =>
+          file instanceof File &&
+          file.size > 0 &&
+          file.name !== ""
       );
 
     const images = formData
       .getAll("images")
       .filter(
-        (file): file is File => file instanceof File && file.size > 0
+        (file): file is File =>
+          file instanceof File &&
+          file.size > 0 &&
+          file.name !== ""
       );
 
-    const allFiles = [
-      ...plans.map((file) => ({ file, category: "plans" })),
-      ...images.map((file) => ({ file, category: "images" })),
-    ];
+    const allFiles: UploadFile[] = [];
 
-    const uploadedPaths: string[] = [];
+    for (const file of plans) {
+      allFiles.push({
+        file,
+        category: "plans",
+        extension: getExtension(file.name),
+      });
+    }
 
-    for (const { file, category } of allFiles) {
-      if (file.size > MAX_SIZE) {
+    for (const file of images) {
+      allFiles.push({
+        file,
+        category: "images",
+        extension: getExtension(file.name),
+      });
+    }
+
+    if (allFiles.length > MAX_FILES) {
+      return NextResponse.json(
+        { error: `You can upload a maximum of ${MAX_FILES} files.` },
+        { status: 400 }
+      );
+    }
+
+    let totalSize = 0;
+
+    for (const { file, category, extension } of allFiles) {
+      if (file.size > MAX_FILE_SIZE) {
         return NextResponse.json(
-          { error: `${file.name} exceeds the 20 MB limit.` },
+          {
+            error: `${file.name} exceeds the 20 MB limit.`,
+          },
           { status: 400 }
         );
       }
 
-      const extension = file.name.split(".").pop()?.toLowerCase() || "";
+      totalSize += file.size;
 
       const allowedExtensions =
         category === "plans"
@@ -123,14 +332,57 @@ export async function POST(request: Request) {
           { status: 400 }
         );
       }
+    }
 
-      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+    if (totalSize > MAX_TOTAL_SIZE) {
+      return NextResponse.json(
+        { error: "The total upload size cannot exceed 100 MB." },
+        { status: 400 }
+      );
+    }
+
+    // 4. Validate actual file contents before uploading anything.
+
+    for (const { file, extension } of allFiles) {
+      const isValid = await validateFileSignature(
+        file,
+        extension
+      );
+
+      if (!isValid) {
+        return NextResponse.json(
+          {
+            error: `The contents of ${file.name} do not match its file type.`,
+          },
+          { status: 400 }
+        );
+      }
+    }
+
+    // 5. Upload files to private Supabase Storage.
+
+    for (const { file, category, extension } of allFiles) {
+      const safeName =
+        file.name
+          .replace(/[^a-zA-Z0-9._-]/g, "_")
+          .slice(-150) || `upload.${extension}`;
+
       const path = `${crypto.randomUUID()}/${category}/${safeName}`;
+
+      const contentTypes: Record<string, string> = {
+        pdf: "application/pdf",
+        dwg: "application/acad",
+        dxf: "application/dxf",
+        jpg: "image/jpeg",
+        jpeg: "image/jpeg",
+        png: "image/png",
+        webp: "image/webp",
+      };
 
       const { error: uploadError } = await supabase.storage
         .from(BUCKET)
         .upload(path, file, {
-          contentType: file.type || "application/octet-stream",
+          contentType: contentTypes[extension],
           upsert: false,
         });
 
@@ -141,7 +393,8 @@ export async function POST(request: Request) {
       uploadedPaths.push(path);
     }
 
-    // Save project in database
+    // 6. Save project in database.
+
     const { data, error } = await supabase
       .from("project_submissions")
       .insert({
@@ -160,7 +413,10 @@ export async function POST(request: Request) {
       throw error;
     }
 
-    // Create notifications for all administrators
+    submissionSaved = true;
+
+    // 7. Notify all administrators.
+
     try {
       const { data: administrators, error: adminsError } =
         await supabase
@@ -200,7 +456,8 @@ export async function POST(request: Request) {
       );
     }
 
-    // Send email notification
+    // 8. Send email notification.
+
     try {
       const resend = new Resend(process.env.RESEND_API_KEY);
 
@@ -241,6 +498,8 @@ Client account ID: ${userId}
       console.error("EMAIL NOTIFICATION FAILED:", emailError);
     }
 
+    // 9. Return success.
+
     return NextResponse.json({
       success: true,
       submissionId: data.id,
@@ -250,12 +509,19 @@ Client account ID: ${userId}
   } catch (error) {
     console.error("SUPABASE SUBMISSION ERROR:", error);
 
+    // Remove uploaded files if the database submission failed.
+
+    if (!submissionSaved) {
+      await removeUploadedFiles(uploadedPaths);
+    }
+
     let message = "Unknown server error";
 
     if (error instanceof Error) {
       message = error.message;
     } else if (typeof error === "object" && error !== null) {
       const details = error as Record<string, unknown>;
+
       message = String(
         details.message ||
           details.details ||
