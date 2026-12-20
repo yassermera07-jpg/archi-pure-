@@ -1,3 +1,4 @@
+
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 
@@ -64,6 +65,29 @@ async function createNotification({
   }
 }
 
+async function createActivity({
+  projectId,
+  actorId,
+  eventType,
+  details,
+}: {
+  projectId: string;
+  actorId: string;
+  eventType: string;
+  details: Record<string, unknown>;
+}) {
+  const { error } = await supabase.from("project_activity").insert({
+    project_id: projectId,
+    actor_id: actorId,
+    event_type: eventType,
+    details,
+  });
+
+  if (error) {
+    console.error("Project activity creation error:", error);
+  }
+}
+
 async function getAuthenticatedUser(request: Request) {
   const authorization = request.headers.get("Authorization");
 
@@ -123,7 +147,9 @@ export async function GET(request: Request) {
       success: true,
       projects,
     });
-  } catch {
+  } catch (error) {
+    console.error("Admin GET error:", error);
+
     return NextResponse.json(
       { error: "Server error" },
       { status: 500 }
@@ -131,7 +157,7 @@ export async function GET(request: Request) {
   }
 }
 
-// PATCH: UPDATE PROJECT STATUS
+// PATCH: UPDATE PROJECT STATUS AND RECORD ACTIVITY
 export async function PATCH(request: Request) {
   try {
     const user = await getAuthenticatedUser(request);
@@ -171,6 +197,8 @@ export async function PATCH(request: Request) {
       );
     }
 
+    const previousStatus = existingProject.status;
+
     const { data, error } = await supabase
       .from("project_submissions")
       .update({ status })
@@ -185,28 +213,41 @@ export async function PATCH(request: Request) {
       );
     }
 
-    if (
-      existingProject.status !== status &&
-      existingProject.user_id
-    ) {
-      const projectName =
-        existingProject.project_name?.trim() || "Your project";
-
-      await createNotification({
-        userId: existingProject.user_id,
+    // RECORD STATUS CHANGE IN PROJECT TIMELINE
+    if (previousStatus !== status) {
+      await createActivity({
         projectId,
-        title: "Project status updated",
-        message: `${projectName}: ${statusLabels[status]}.`,
-        type: "status",
-        link: `/dashboard?openProject=${projectId}`,
+        actorId: user.id,
+        eventType: "status_changed",
+        details: {
+          previousStatus: previousStatus || null,
+          newStatus: status,
+          label: statusLabels[status],
+        },
       });
+
+      if (existingProject.user_id) {
+        const projectName =
+          existingProject.project_name?.trim() || "Your project";
+
+        await createNotification({
+          userId: existingProject.user_id,
+          projectId,
+          title: "Project status updated",
+          message: `${projectName}: ${statusLabels[status]}.`,
+          type: "status",
+          link: `/dashboard?openProject=${projectId}`,
+        });
+      }
     }
 
     return NextResponse.json({
       success: true,
       project: data,
     });
-  } catch {
+  } catch (error) {
+    console.error("Admin PATCH error:", error);
+
     return NextResponse.json(
       { error: "Server error" },
       { status: 500 }
@@ -319,6 +360,17 @@ export async function POST(request: Request) {
         );
       }
 
+      // RECORD DELIVERABLE UPLOAD IN PROJECT TIMELINE
+      await createActivity({
+        projectId,
+        actorId: user.id,
+        eventType: "deliverable_uploaded",
+        details: {
+          fileName: file.name,
+          filePath,
+        },
+      });
+
       if (project.user_id) {
         const projectName =
           project.project_name?.trim() || "Your project";
@@ -414,7 +466,9 @@ export async function POST(request: Request) {
       success: true,
       signedUrl: data.signedUrl,
     });
-  } catch {
+  } catch (error) {
+    console.error("Admin POST error:", error);
+
     return NextResponse.json(
       { error: "Server error" },
       { status: 500 }

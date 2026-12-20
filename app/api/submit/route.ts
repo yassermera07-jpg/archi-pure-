@@ -42,6 +42,30 @@ function getExtension(path: string): string {
   return path.split("/").pop()?.split(".").pop()?.toLowerCase() || "";
 }
 
+async function createSubmissionActivity({
+  projectId,
+  userId,
+  projectName,
+}: {
+  projectId: string;
+  userId: string;
+  projectName: string;
+}) {
+  const { error } = await supabase.from("project_activity").insert({
+    project_id: projectId,
+    actor_id: userId,
+    event_type: "project_submitted",
+    details: {
+      projectName,
+      label: "Project submitted",
+    },
+  });
+
+  if (error) {
+    console.error("Initial project activity error:", error);
+  }
+}
+
 export async function POST(request: Request) {
   let submissionSaved = false;
   let uploadedPaths: string[] = [];
@@ -191,7 +215,7 @@ export async function POST(request: Request) {
 
     uploadedPaths = files.map((file) => file.path);
 
-    // Verify every uploaded object exists and belongs to this user.
+    // Verify every uploaded object exists.
     for (const file of files) {
       const { data: objects, error: listError } = await supabase.storage
         .from("Project Files")
@@ -241,6 +265,13 @@ export async function POST(request: Request) {
     }
 
     submissionSaved = true;
+
+    // RECORD INITIAL PROJECT TIMELINE EVENT
+    await createSubmissionActivity({
+      projectId: data.id,
+      userId,
+      projectName: data.project_name || projectName,
+    });
 
     // Notify administrators.
     try {

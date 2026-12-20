@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -6,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
 import ProjectChat from "./ProjectChat";
 import NotificationsBell from "../components/NotificationsBell";
+import ProjectActivityTimeline from "../components/ProjectActivityTimeline";
 
 type Language = "fr" | "en" | "ar";
 
@@ -267,7 +267,6 @@ export default function Dashboard() {
     };
   }, [router, t.error]);
 
-  // OPEN THE PROJECT REFERENCED BY A NOTIFICATION
   useEffect(() => {
     if (loading || error || projects.length === 0) return;
 
@@ -767,6 +766,11 @@ export default function Dashboard() {
                         </div>
                       )}
                     </div>
+
+                    <ProjectActivityTimeline
+                      projectId={project.id}
+                      language={language}
+                    />
                   </article>
                 );
               })

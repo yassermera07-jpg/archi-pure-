@@ -3,6 +3,7 @@
 
 import ProjectChat from "../dashboard/ProjectChat";
 import NotificationsBell from "../components/NotificationsBell";
+import ProjectActivityTimeline from "../components/ProjectActivityTimeline";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
@@ -764,6 +765,12 @@ export default function AdminPage() {
                       </div>
                     )}
                   </div>
+
+                  {/* Shared project activity timeline */}
+                  <ProjectActivityTimeline
+                    projectId={project.id}
+                    language="en"
+                  />
 
                   <div className="project-bottom">
                     <span>
