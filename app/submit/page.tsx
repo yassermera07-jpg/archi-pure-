@@ -6,6 +6,12 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
 
 type Language = "fr" | "en" | "ar";
+type Category = "plans" | "images";
+
+type SelectedFile = {
+  file: File;
+  category: Category;
+};
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -40,11 +46,14 @@ const content = {
     remove: "Retirer",
     submit: "Envoyer ma demande",
     sending: "Envoi en cours...",
+    uploading: "Téléversement des fichiers...",
     required: "Les champs marqués d'un * sont obligatoires.",
     success: "Votre demande a été envoyée avec succès. Merci !",
     error: "Une erreur est survenue. Veuillez réessayer.",
     fileLimit: "Chaque fichier doit faire moins de 20 Mo.",
     invalid: "Certains fichiers dépassent la limite de 20 Mo.",
+    totalLimit: "Le total des fichiers ne peut pas dépasser 100 Mo.",
+    countLimit: "Vous pouvez sélectionner 10 fichiers maximum.",
     privacy: "Vos documents seront traités de manière confidentielle.",
     copyright: "© 2026 ARCHI PURE. Tous droits réservés.",
   },
@@ -76,11 +85,14 @@ const content = {
     remove: "Remove",
     submit: "Submit my request",
     sending: "Submitting...",
+    uploading: "Uploading files...",
     required: "Fields marked with * are required.",
     success: "Your request has been submitted successfully. Thank you!",
     error: "Something went wrong. Please try again.",
     fileLimit: "Each file must be smaller than 20 MB.",
     invalid: "Some files exceed the 20 MB limit.",
+    totalLimit: "The total upload size cannot exceed 100 MB.",
+    countLimit: "You can select a maximum of 10 files.",
     privacy: "Your documents will be treated confidentially.",
     copyright: "© 2026 ARCHI PURE. All rights reserved.",
   },
@@ -112,17 +124,98 @@ const content = {
     remove: "إزالة",
     submit: "إرسال طلبي",
     sending: "جارٍ الإرسال...",
+    uploading: "جارٍ رفع الملفات...",
     required: "الحقول التي تحمل علامة * إجبارية.",
     success: "تم إرسال طلبك بنجاح. شكراً لك!",
     error: "حدث خطأ. يرجى المحاولة مرة أخرى.",
     fileLimit: "يجب أن يكون حجم كل ملف أقل من 20 ميغابايت.",
     invalid: "بعض الملفات تتجاوز الحد المسموح به وهو 20 ميغابايت.",
+    totalLimit: "لا يمكن أن يتجاوز الحجم الإجمالي للملفات 100 ميغابايت.",
+    countLimit: "يمكنك اختيار 10 ملفات كحد أقصى.",
     privacy: "سيتم التعامل مع وثائقك بسرية.",
     copyright: "© 2026 ARCHI PURE. جميع الحقوق محفوظة.",
   },
 };
 
-const MAX_SIZE = 20 * 1024 * 1024;
+const MAX_FILE_SIZE = 20 * 1024 * 1024;
+const MAX_TOTAL_SIZE = 100 * 1024 * 1024;
+const MAX_FILES = 10;
+
+const ALLOWED_EXTENSIONS: Record<Category, string[]> = {
+  plans: ["pdf", "dwg", "dxf"],
+  images: ["jpg", "jpeg", "png", "webp"],
+};
+
+function getExtension(fileName: string) {
+  return fileName.split(".").pop()?.toLowerCase() || "";
+}
+
+async function validateFileSignature(file: File, extension: string) {
+  const bytes = new Uint8Array(
+    await file.slice(0, 8192).arrayBuffer()
+  );
+
+  if (bytes.length === 0) return false;
+
+  if (["jpg", "jpeg"].includes(extension)) {
+    return (
+      bytes.length >= 3 &&
+      bytes[0] === 0xff &&
+      bytes[1] === 0xd8 &&
+      bytes[2] === 0xff
+    );
+  }
+
+  if (extension === "png") {
+    return (
+      bytes.length >= 8 &&
+      bytes[0] === 0x89 &&
+      bytes[1] === 0x50 &&
+      bytes[2] === 0x4e &&
+      bytes[3] === 0x47 &&
+      bytes[4] === 0x0d &&
+      bytes[5] === 0x0a &&
+      bytes[6] === 0x1a &&
+      bytes[7] === 0x0a
+    );
+  }
+
+  if (extension === "webp") {
+    return (
+      bytes.length >= 12 &&
+      String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" &&
+      String.fromCharCode(...bytes.slice(8, 12)) === "WEBP"
+    );
+  }
+
+  if (extension === "pdf") {
+    return new TextDecoder()
+      .decode(bytes.slice(0, 1024))
+      .includes("%PDF-");
+  }
+
+  if (extension === "dwg") {
+    const signature = String.fromCharCode(...bytes.slice(0, 6));
+    return /^AC10\d{2}$/.test(signature);
+  }
+
+  if (extension === "dxf") {
+    const beginning = new TextDecoder()
+      .decode(bytes)
+      .replace(/^\uFEFF/, "")
+      .trimStart();
+
+    const binarySignature = "AutoCAD Binary DXF\r\n\u001a\u0000";
+
+    return (
+      beginning.startsWith(binarySignature) ||
+      (/^0\s*[\r\n]+\s*SECTION\b/i.test(beginning) &&
+        /\$ACADVER/i.test(beginning))
+    );
+  }
+
+  return false;
+}
 
 export default function SubmitPage() {
   const router = useRouter();
@@ -189,17 +282,55 @@ export default function SubmitPage() {
 
   function addFiles(
     event: React.ChangeEvent<HTMLInputElement>,
-    setter: React.Dispatch<React.SetStateAction<File[]>>
+    category: Category
   ) {
     const selected = Array.from(event.target.files || []);
 
-    if (selected.some((file) => file.size > MAX_SIZE)) {
+    if (selected.length === 0) return;
+
+    const currentFiles = [
+      ...plans.map((file) => ({ file, category: "plans" as Category })),
+      ...images.map((file) => ({ file, category: "images" as Category })),
+    ];
+
+    if (currentFiles.length + selected.length > MAX_FILES) {
+      setNotice(t.countLimit);
+      event.target.value = "";
+      return;
+    }
+
+    if (selected.some((file) => file.size > MAX_FILE_SIZE)) {
       setNotice(t.invalid);
       event.target.value = "";
       return;
     }
 
-    setter((previous) => [...previous, ...selected]);
+    const totalSize =
+      currentFiles.reduce((sum, item) => sum + item.file.size, 0) +
+      selected.reduce((sum, file) => sum + file.size, 0);
+
+    if (totalSize > MAX_TOTAL_SIZE) {
+      setNotice(t.totalLimit);
+      event.target.value = "";
+      return;
+    }
+
+    const invalidExtension = selected.some(
+      (file) => !ALLOWED_EXTENSIONS[category].includes(getExtension(file.name))
+    );
+
+    if (invalidExtension) {
+      setNotice(t.error);
+      event.target.value = "";
+      return;
+    }
+
+    if (category === "plans") {
+      setPlans((previous) => [...previous, ...selected]);
+    } else {
+      setImages((previous) => [...previous, ...selected]);
+    }
+
     setNotice("");
     event.target.value = "";
   }
@@ -209,6 +340,7 @@ export default function SubmitPage() {
     setter: React.Dispatch<React.SetStateAction<File[]>>
   ) {
     setter((previous) => previous.filter((_, i) => i !== index));
+    setNotice("");
   }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -219,12 +351,29 @@ export default function SubmitPage() {
     const form = event.currentTarget;
     const formData = new FormData(form);
 
-    for (const file of plans) {
-      formData.append("plans", file);
+    const allFiles: SelectedFile[] = [
+      ...plans.map((file) => ({ file, category: "plans" as Category })),
+      ...images.map((file) => ({ file, category: "images" as Category })),
+    ];
+
+    if (allFiles.length > MAX_FILES) {
+      setNotice(t.countLimit);
+      return;
     }
 
-    for (const file of images) {
-      formData.append("images", file);
+    const totalSize = allFiles.reduce(
+      (sum, item) => sum + item.file.size,
+      0
+    );
+
+    if (totalSize > MAX_TOTAL_SIZE) {
+      setNotice(t.totalLimit);
+      return;
+    }
+
+    if (allFiles.some((item) => item.file.size > MAX_FILE_SIZE)) {
+      setNotice(t.invalid);
+      return;
     }
 
     setIsSubmitting(true);
@@ -236,21 +385,112 @@ export default function SubmitPage() {
         error: sessionError,
       } = await supabase.auth.getSession();
 
-      if (sessionError) {
-        throw sessionError;
-      }
+      if (sessionError) throw sessionError;
 
       if (!session) {
         router.replace("/login");
         return;
       }
 
+      // Validate file contents before uploading.
+      for (const item of allFiles) {
+        const extension = getExtension(item.file.name);
+
+        const valid = await validateFileSignature(
+          item.file,
+          extension
+        );
+
+        if (!valid) {
+          throw new Error(
+            `The contents of ${item.file.name} do not match its file type.`
+          );
+        }
+      }
+
+      // Upload directly to private Supabase Storage.
+      const uploadedFiles: {
+        path: string;
+        category: Category;
+        size: number;
+      }[] = [];
+
+      const contentTypes: Record<string, string> = {
+        pdf: "application/pdf",
+        dwg: "application/acad",
+        dxf: "application/dxf",
+        jpg: "image/jpeg",
+        jpeg: "image/jpeg",
+        png: "image/png",
+        webp: "image/webp",
+      };
+
+      for (const item of allFiles) {
+        setNotice(t.uploading);
+
+        const preparationResponse = await fetch("/api/submit/upload", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${session.access_token}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            category: item.category,
+            fileName: item.file.name,
+          }),
+        });
+
+        const preparation = await preparationResponse.json();
+
+        if (!preparationResponse.ok || !preparation.success) {
+          throw new Error(preparation.error || t.error);
+        }
+
+        const extension = getExtension(item.file.name);
+
+        const { error: uploadError } = await supabase.storage
+          .from("Project Files")
+          .uploadToSignedUrl(
+            preparation.path,
+            preparation.token,
+            item.file,
+            {
+              contentType: contentTypes[extension],
+              upsert: false,
+            }
+          );
+
+        if (uploadError) throw uploadError;
+
+        uploadedFiles.push({
+          path: preparation.path,
+          category: item.category,
+          size: item.file.size,
+        });
+      }
+
+      // Send only text data and file paths through Vercel.
+      setNotice(t.sending);
+
+      const submissionData = {
+        name: String(formData.get("name") || ""),
+        email: String(formData.get("email") || ""),
+        phone: String(formData.get("phone") || ""),
+        projectName: String(formData.get("projectName") || ""),
+        projectType: String(formData.get("projectType") || ""),
+        location: String(formData.get("location") || ""),
+        budget: String(formData.get("budget") || ""),
+        description: String(formData.get("description") || ""),
+        files: uploadedFiles,
+      };
+
       const response = await fetch("/api/submit", {
         method: "POST",
         headers: {
           Authorization: `Bearer ${session.access_token}`,
+          "Content-Type": "application/json",
         },
-        body: formData,
+        body: JSON.stringify(submissionData),
       });
 
       const result = await response.json();
@@ -293,7 +533,6 @@ export default function SubmitPage() {
             value={language}
             onChange={(e) => {
               const newLanguage = e.target.value as Language;
-
               setLanguage(newLanguage);
               localStorage.setItem("archviz-language", newLanguage);
               setNotice("");
@@ -325,17 +564,17 @@ export default function SubmitPage() {
           <div className="form-grid">
             <label>
               {t.name} *
-              <input name="name" type="text" placeholder={t.name} required />
+              <input name="name" type="text" placeholder={t.name} required maxLength={120} />
             </label>
 
             <label>
               {t.email} *
-              <input name="email" type="email" placeholder={t.email} required />
+              <input name="email" type="email" placeholder={t.email} required maxLength={254} />
             </label>
 
             <label>
               {t.phone} *
-              <input name="phone" type="tel" placeholder={t.phone} required />
+              <input name="phone" type="tel" placeholder={t.phone} required maxLength={40} />
             </label>
           </div>
         </section>
@@ -369,12 +608,12 @@ export default function SubmitPage() {
 
             <label>
               {t.location}
-              <input name="location" type="text" placeholder={t.location} />
+              <input name="location" type="text" placeholder={t.location} maxLength={200} />
             </label>
 
             <label className="full-field">
               {t.budget}
-              <input name="budget" type="text" placeholder={t.budget} />
+              <input name="budget" type="text" placeholder={t.budget} maxLength={100} />
             </label>
 
             <label className="full-field">
@@ -383,6 +622,7 @@ export default function SubmitPage() {
                 name="description"
                 rows={6}
                 required
+                maxLength={10000}
                 placeholder={t.descriptionPlaceholder}
               />
             </label>
@@ -404,7 +644,8 @@ export default function SubmitPage() {
                 type="file"
                 accept=".pdf,.dwg,.dxf"
                 multiple
-                onChange={(e) => addFiles(e, setPlans)}
+                disabled={isSubmitting}
+                onChange={(e) => addFiles(e, "plans")}
               />
 
               <label htmlFor="plans" className="upload-button">
@@ -416,6 +657,7 @@ export default function SubmitPage() {
                   <span>{file.name}</span>
                   <button
                     type="button"
+                    disabled={isSubmitting}
                     onClick={() => removeFile(index, setPlans)}
                   >
                     {t.remove}
@@ -435,7 +677,8 @@ export default function SubmitPage() {
                 type="file"
                 accept=".jpg,.jpeg,.png,.webp"
                 multiple
-                onChange={(e) => addFiles(e, setImages)}
+                disabled={isSubmitting}
+                onChange={(e) => addFiles(e, "images")}
               />
 
               <label htmlFor="images" className="upload-button">
@@ -447,6 +690,7 @@ export default function SubmitPage() {
                   <span>{file.name}</span>
                   <button
                     type="button"
+                    disabled={isSubmitting}
                     onClick={() => removeFile(index, setImages)}
                   >
                     {t.remove}
@@ -464,7 +708,12 @@ export default function SubmitPage() {
           className="form-submit"
           disabled={isSubmitting}
         >
-          {isSubmitting ? t.sending : t.submit} ↗
+          {isSubmitting
+            ? notice === t.uploading
+              ? t.uploading
+              : t.sending
+            : t.submit}{" "}
+          ↗
         </button>
 
         {notice && (
