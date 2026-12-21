@@ -461,8 +461,9 @@ export default function Home() {
       ? selectedCategory.images[activeImageIndex]
       : null;
 
+  // All portfolio images now load from the permanently watermarked copies.
   function getImageUrl(folder: string, image: string) {
-    return `/projects/${folder}/${encodeURIComponent(image)}`;
+    return `/projects-watermarked/${folder}/${encodeURIComponent(image)}`;
   }
 
   function openCategory(categoryId: string) {
@@ -584,10 +585,6 @@ export default function Home() {
             src={getImageUrl(selectedCategory.folder, selectedImage)}
             alt={`${selectedCategory.title} ${activeImageIndex! + 1}`}
           />
-
-          <span className="image-watermark lightbox-watermark">
-            <img src={LOGO_PATH} alt="Archi Pure" />
-          </span>
         </div>
 
         <div className="lightbox-caption">
@@ -823,10 +820,6 @@ export default function Home() {
                     loading="eager"
                   />
 
-                  <span className="image-watermark thumbnail-watermark">
-                    <img src={LOGO_PATH} alt="Archi Pure" />
-                  </span>
-
                   <div className="portfolio-half-cover">
                     <span className="cover-category-number">
                       {category.number}
@@ -910,10 +903,6 @@ export default function Home() {
                       alt={`${selectedCategory.title} ${index + 1}`}
                       loading="lazy"
                     />
-
-                    <span className="image-watermark gallery-watermark">
-                      <img src={LOGO_PATH} alt="Archi Pure" />
-                    </span>
 
                     <span className="gallery-image-number">
                       {String(index + 1).padStart(2, "0")}
@@ -1057,64 +1046,9 @@ export default function Home() {
           filter: brightness(0.82);
         }
 
-        /* TRANSPARENT PNG WATERMARK */
-
+        /* Embedded watermark is already part of each portfolio image. */
         .image-watermark {
-          position: absolute;
-          z-index: 8;
-          left: 16px;
-          bottom: 15px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          width: 76px;
-          height: 35px;
-          padding: 0;
-          overflow: visible;
-          background: transparent;
-          border: 0;
-          border-radius: 0;
-          box-shadow: none;
-          pointer-events: none;
-          opacity: 0.88;
-          transition:
-            opacity 0.4s ease,
-            transform 0.4s ease;
-        }
-
-        .image-watermark img {
-          display: block;
-          width: 100%;
-          height: 100%;
-          object-fit: contain;
-          background: transparent;
-        }
-
-        .portfolio-option:hover .thumbnail-watermark,
-        .gallery-image-card:hover .gallery-watermark {
-          opacity: 1;
-          transform: translateY(-2px);
-        }
-
-        .thumbnail-watermark {
-          z-index: 6;
-          left: 17px;
-          bottom: 16px;
-        }
-
-        .gallery-watermark {
-          width: 68px;
-          height: 32px;
-          left: 13px;
-          bottom: 12px;
-        }
-
-        .lightbox-watermark {
-          width: 105px;
-          height: 52px;
-          left: 20px;
-          bottom: 20px;
-          opacity: 0.9;
+          display: none !important;
         }
 
         /* MODERN HALF-COVER */
@@ -1764,16 +1698,6 @@ export default function Home() {
           left: 16px;
         }
 
-        .arabic-page .image-watermark {
-          left: auto;
-          right: 16px;
-        }
-
-        .arabic-page .lightbox-watermark {
-          left: auto;
-          right: 20px;
-        }
-
         .arabic-page .lightbox-close {
           right: auto;
           left: 35px;
@@ -1911,13 +1835,6 @@ export default function Home() {
             max-height: 100%;
           }
 
-          .lightbox-watermark {
-            width: 78px;
-            height: 39px;
-            left: 10px;
-            bottom: 10px;
-          }
-
           .lightbox-arrow {
             width: 35px;
             height: 35px;
@@ -1935,11 +1852,6 @@ export default function Home() {
           .arabic-page .lightbox-close {
             right: auto;
             left: 15px;
-          }
-
-          .arabic-page .lightbox-watermark {
-            left: auto;
-            right: 10px;
           }
 
           .lightbox-caption {
@@ -1961,8 +1873,7 @@ export default function Home() {
           .gallery-image-zoom,
           .portfolio-half-cover,
           .portfolio-half-cover::before,
-          .portfolio-half-cover::after,
-          .image-watermark {
+          .portfolio-half-cover::after {
             transition: none !important;
           }
         }
