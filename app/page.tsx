@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -23,6 +22,8 @@ const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
 );
+
+const LOGO_PATH = "/archi-pure-logo.jpg.png";
 
 const translations = {
   fr: {
@@ -387,7 +388,7 @@ export default function Home() {
     return () => window.clearInterval(interval);
   }, []);
 
-  // Automatically scroll to the gallery after clicking a category.
+  // Scroll to the selected gallery after opening a category.
   useEffect(() => {
     if (!activeCategory) return;
 
@@ -545,7 +546,7 @@ export default function Home() {
       <nav className="navbar">
         <a href="#home" className="brand">
           <img
-            src="/archi-pure-logo.jpg.png"
+            src={LOGO_PATH}
             alt="Archi Pure Logo"
             className="brand-logo"
           />
@@ -744,6 +745,10 @@ export default function Home() {
                     loading="eager"
                   />
 
+                  <span className="image-watermark thumbnail-watermark">
+                    <img src={LOGO_PATH} alt="Archi Pure" />
+                  </span>
+
                   <div className="portfolio-half-cover">
                     <span className="cover-category-number">
                       {category.number}
@@ -822,10 +827,15 @@ export default function Home() {
                     aria-label={`${t.image} ${index + 1}`}
                   >
                     <img
+                      className="gallery-photo"
                       src={getImageUrl(selectedCategory.folder, image)}
                       alt={`${selectedCategory.title} ${index + 1}`}
                       loading="lazy"
                     />
+
+                    <span className="image-watermark gallery-watermark">
+                      <img src={LOGO_PATH} alt="Archi Pure" />
+                    </span>
 
                     <span className="gallery-image-number">
                       {String(index + 1).padStart(2, "0")}
@@ -898,10 +908,17 @@ export default function Home() {
             className="lightbox-content"
             onClick={(event) => event.stopPropagation()}
           >
-            <img
-              src={getImageUrl(selectedCategory.folder, selectedImage)}
-              alt={`${selectedCategory.title} ${activeImageIndex! + 1}`}
-            />
+            <div className="lightbox-photo-wrap">
+              <img
+                className="lightbox-photo"
+                src={getImageUrl(selectedCategory.folder, selectedImage)}
+                alt={`${selectedCategory.title} ${activeImageIndex! + 1}`}
+              />
+
+              <span className="image-watermark lightbox-watermark">
+                <img src={LOGO_PATH} alt="Archi Pure" />
+              </span>
+            </div>
 
             <div className="lightbox-caption">
               <span>{selectedCategory.title}</span>
@@ -950,7 +967,7 @@ export default function Home() {
       <footer className="footer">
         <a href="#home" className="brand">
           <img
-            src="/archi-pure-logo.jpg.png"
+            src={LOGO_PATH}
             alt="Archi Pure Logo"
             className="brand-logo"
           />
@@ -1028,6 +1045,65 @@ export default function Home() {
         .portfolio-option:hover .portfolio-option-image > img {
           transform: scale(1.055);
           filter: brightness(0.82);
+        }
+
+        /* IMAGE WATERMARK */
+
+        .image-watermark {
+          position: absolute;
+          z-index: 8;
+          left: 16px;
+          bottom: 15px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          width: 76px;
+          height: 35px;
+          padding: 4px 7px;
+          overflow: hidden;
+          background: rgba(255, 255, 255, 0.76);
+          border: 1px solid rgba(255, 255, 255, 0.55);
+          border-radius: 3px;
+          box-shadow: 0 2px 12px rgba(0, 0, 0, 0.16);
+          pointer-events: none;
+          opacity: 0.88;
+          transition:
+            opacity 0.4s ease,
+            transform 0.4s ease;
+        }
+
+        .image-watermark img {
+          display: block;
+          width: 100%;
+          height: 100%;
+          object-fit: contain;
+        }
+
+        .portfolio-option:hover .thumbnail-watermark,
+        .gallery-image-card:hover .gallery-watermark {
+          opacity: 1;
+          transform: translateY(-2px);
+        }
+
+        .thumbnail-watermark {
+          z-index: 6;
+          left: 17px;
+          bottom: 16px;
+        }
+
+        .gallery-watermark {
+          width: 68px;
+          height: 32px;
+          left: 13px;
+          bottom: 12px;
+        }
+
+        .lightbox-watermark {
+          width: 90px;
+          height: 42px;
+          left: 18px;
+          bottom: 18px;
+          opacity: 0.9;
         }
 
         /* MODERN HALF-COVER */
@@ -1354,7 +1430,7 @@ export default function Home() {
           text-align: left;
         }
 
-        .gallery-image-card img {
+        .gallery-image-card .gallery-photo {
           display: block;
           width: 100%;
           height: 100%;
@@ -1364,23 +1440,26 @@ export default function Home() {
             filter 0.7s ease;
         }
 
-        .gallery-image-card:hover img {
+        .gallery-image-card:hover .gallery-photo {
           transform: scale(1.07);
           filter: brightness(0.75);
         }
 
         .gallery-image-number {
           position: absolute;
+          z-index: 4;
           top: 15px;
           left: 17px;
           color: white;
           font-size: 11px;
           letter-spacing: 1px;
           text-shadow: 0 1px 8px rgba(0, 0, 0, 0.4);
+          pointer-events: none;
         }
 
         .gallery-image-zoom {
           position: absolute;
+          z-index: 4;
           right: 16px;
           bottom: 15px;
           color: white;
@@ -1390,6 +1469,7 @@ export default function Home() {
           transition:
             opacity 0.4s ease,
             transform 0.4s ease;
+          pointer-events: none;
         }
 
         .gallery-image-card:hover .gallery-image-zoom {
@@ -1451,35 +1531,54 @@ export default function Home() {
           align-items: center;
           justify-content: center;
           gap: 25px;
-          padding: 65px 85px;
+          padding: 75px 85px 45px;
           background: rgba(17, 18, 16, 0.96);
           backdrop-filter: blur(12px);
+          -webkit-backdrop-filter: blur(12px);
           animation: lightboxFadeIn 0.35s ease both;
         }
 
         .lightbox-content {
+          flex: 1;
+          min-width: 0;
+          min-height: 0;
           width: 100%;
           height: 100%;
           max-width: 1250px;
-          min-width: 0;
           display: flex;
           flex-direction: column;
           align-items: center;
           justify-content: center;
-          animation: lightboxImageEnter 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+          animation: lightboxImageEnter 0.55s
+            cubic-bezier(0.22, 1, 0.36, 1) both;
         }
 
-        .lightbox-content img {
+        .lightbox-photo-wrap {
+          position: relative;
+          flex: 1;
+          min-width: 0;
+          min-height: 0;
+          width: 100%;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          overflow: hidden;
+        }
+
+        .lightbox-photo {
           display: block;
-          max-width: 100%;
-          max-height: calc(100% - 55px);
           width: auto;
           height: auto;
+          max-width: 100%;
+          max-height: 100%;
           object-fit: contain;
+          opacity: 1;
+          visibility: visible;
           box-shadow: 0 20px 80px rgba(0, 0, 0, 0.35);
         }
 
         .lightbox-caption {
+          flex-shrink: 0;
           width: 100%;
           display: flex;
           justify-content: space-between;
@@ -1497,6 +1596,7 @@ export default function Home() {
 
         .lightbox-close {
           position: absolute;
+          z-index: 10;
           top: 25px;
           right: 35px;
           width: 45px;
@@ -1521,6 +1621,8 @@ export default function Home() {
         }
 
         .lightbox-arrow {
+          position: relative;
+          z-index: 10;
           flex-shrink: 0;
           width: 48px;
           height: 48px;
@@ -1648,6 +1750,16 @@ export default function Home() {
         .arabic-page .gallery-image-zoom {
           right: auto;
           left: 16px;
+        }
+
+        .arabic-page .image-watermark {
+          left: auto;
+          right: 16px;
+        }
+
+        .arabic-page .lightbox-watermark {
+          left: auto;
+          right: 18px;
         }
 
         .arabic-page .lightbox-close {
@@ -1778,9 +1890,20 @@ export default function Home() {
             height: 100%;
           }
 
-          .lightbox-content img {
+          .lightbox-photo-wrap {
+            width: 100%;
+          }
+
+          .lightbox-photo {
             max-width: 100%;
-            max-height: calc(100% - 55px);
+            max-height: 100%;
+          }
+
+          .lightbox-watermark {
+            width: 72px;
+            height: 34px;
+            left: 10px;
+            bottom: 10px;
           }
 
           .lightbox-arrow {
@@ -1802,6 +1925,11 @@ export default function Home() {
             left: 15px;
           }
 
+          .arabic-page .lightbox-watermark {
+            left: auto;
+            right: 10px;
+          }
+
           .lightbox-caption {
             font-size: 9px;
           }
@@ -1821,7 +1949,8 @@ export default function Home() {
           .gallery-image-zoom,
           .portfolio-half-cover,
           .portfolio-half-cover::before,
-          .portfolio-half-cover::after {
+          .portfolio-half-cover::after,
+          .image-watermark {
             transition: none !important;
           }
         }
