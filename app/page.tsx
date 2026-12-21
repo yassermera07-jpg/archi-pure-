@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -8,6 +7,16 @@ import { createClient } from "@supabase/supabase-js";
 import NotificationsBell from "./components/NotificationsBell";
 
 type Language = "fr" | "en" | "ar";
+
+type Category = {
+  id: string;
+  title: string;
+  description: string;
+  folder: string;
+  images: string[];
+  number: string;
+  type: "images" | "videos";
+};
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -67,6 +76,14 @@ const translations = {
       "Découvrez nos projets à travers des animations et des visites architecturales.",
     animationOne: "Animation architecturale 01",
     animationTwo: "Animation architecturale 02",
+    openCategory: "Explorer la galerie",
+    closeGallery: "Fermer la galerie",
+    close: "Fermer",
+    previous: "Précédent",
+    next: "Suivant",
+    image: "Image",
+    of: "sur",
+    videoLabel: "ANIMATION ARCHITECTURALE",
     contactLabel: "05 / VOTRE PROJET COMMENCE ICI",
     contactTitle1: "Créons ensemble",
     contactTitle2: "quelque chose d'exceptionnel.",
@@ -129,6 +146,14 @@ const translations = {
       "Discover our projects through architectural animations and walkthroughs.",
     animationOne: "Architectural Animation 01",
     animationTwo: "Architectural Animation 02",
+    openCategory: "Explore gallery",
+    closeGallery: "Close gallery",
+    close: "Close",
+    previous: "Previous",
+    next: "Next",
+    image: "Image",
+    of: "of",
+    videoLabel: "ARCHITECTURAL ANIMATION",
     contactLabel: "05 / YOUR PROJECT STARTS HERE",
     contactTitle1: "Let's create",
     contactTitle2: "something remarkable.",
@@ -194,6 +219,14 @@ const translations = {
       "اكتشف مشاريعنا من خلال الرسوم المتحركة والجولات المعمارية.",
     animationOne: "الرسوم المعمارية المتحركة 01",
     animationTwo: "الرسوم المعمارية المتحركة 02",
+    openCategory: "استكشف المعرض",
+    closeGallery: "إغلاق المعرض",
+    close: "إغلاق",
+    previous: "السابق",
+    next: "التالي",
+    image: "الصورة",
+    of: "من",
+    videoLabel: "رسوم متحركة معمارية",
     contactLabel: "05 / مشروعك يبدأ من هنا",
     contactTitle1: "لنصنع معاً",
     contactTitle2: "شيئاً استثنائياً.",
@@ -261,6 +294,9 @@ export default function Home() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
+
+  const [activeCategory, setActiveCategory] = useState<string | null>(null);
+  const [activeImageIndex, setActiveImageIndex] = useState<number | null>(null);
 
   useEffect(() => {
     const savedLanguage = localStorage.getItem("archviz-language");
@@ -331,6 +367,124 @@ export default function Home() {
   const t = translations[language];
   const isArabic = language === "ar";
 
+  const categories: Category[] = [
+    {
+      id: "exterior",
+      title: t.exterior,
+      description: t.exteriorDescription,
+      folder: "exterior-renders",
+      images: exteriorImages,
+      number: "01",
+      type: "images",
+    },
+    {
+      id: "interior",
+      title: t.interior,
+      description: t.interiorDescription,
+      folder: "interior-renders",
+      images: interiorImages,
+      number: "02",
+      type: "images",
+    },
+    {
+      id: "competitions",
+      title: t.competitions,
+      description: t.competitionsDescription,
+      folder: "national-competitions",
+      images: competitionImages,
+      number: "03",
+      type: "images",
+    },
+    {
+      id: "animations",
+      title: t.animationsTitle,
+      description: t.animationsDescription,
+      folder: "",
+      images: [],
+      number: "04",
+      type: "videos",
+    },
+  ];
+
+  const selectedCategory =
+    categories.find((category) => category.id === activeCategory) ?? null;
+
+  const selectedImage =
+    selectedCategory &&
+    selectedCategory.type === "images" &&
+    activeImageIndex !== null
+      ? selectedCategory.images[activeImageIndex]
+      : null;
+
+  function getImageUrl(folder: string, image: string) {
+    return `/projects/${folder}/${encodeURIComponent(image)}`;
+  }
+
+  function openCategory(categoryId: string) {
+    setActiveCategory(categoryId);
+    setActiveImageIndex(null);
+  }
+
+  function closeGallery() {
+    setActiveCategory(null);
+    setActiveImageIndex(null);
+  }
+
+  function closeLightbox() {
+    setActiveImageIndex(null);
+  }
+
+  function showPreviousImage() {
+    if (!selectedCategory || activeImageIndex === null) return;
+
+    setActiveImageIndex(
+      (activeImageIndex - 1 + selectedCategory.images.length) %
+        selectedCategory.images.length
+    );
+  }
+
+  function showNextImage() {
+    if (!selectedCategory || activeImageIndex === null) return;
+
+    setActiveImageIndex(
+      (activeImageIndex + 1) % selectedCategory.images.length
+    );
+  }
+
+  useEffect(() => {
+    if (!selectedImage) return;
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        closeLightbox();
+      }
+
+      if (event.key === "ArrowLeft") {
+        if (isArabic) {
+          showNextImage();
+        } else {
+          showPreviousImage();
+        }
+      }
+
+      if (event.key === "ArrowRight") {
+        if (isArabic) {
+          showPreviousImage();
+        } else {
+          showNextImage();
+        }
+      }
+    }
+
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = "";
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [selectedImage, activeImageIndex, isArabic]);
+
   async function handleLogout() {
     const { error } = await supabase.auth.signOut();
 
@@ -345,56 +499,11 @@ export default function Home() {
     router.refresh();
   }
 
-  function renderProjectGroup(
-    title: string,
-    description: string,
-    images: string[],
-    folder: string,
-    numberPrefix: string
-  ) {
-    return (
-      <div className="portfolio-category">
-        <div className="section-heading">
-          <div>
-            <h3>{title}</h3>
-          </div>
-          <p>{description}</p>
-        </div>
-
-        <div className="project-grid">
-          {images.map((image, index) => (
-            <article
-              className="project-card"
-              key={`${folder}-${image}`}
-            >
-              <div
-                className="project-image"
-                style={{
-                  backgroundImage: `url("/projects/${folder}/${encodeURIComponent(
-                    image
-                  )}")`,
-                  backgroundSize: "cover",
-                  backgroundPosition: "center",
-                }}
-              >
-                <span className="project-index">
-                  {numberPrefix}
-                  {String(index + 1).padStart(2, "0")}
-                </span>
-                <span className="project-view">↗</span>
-              </div>
-            </article>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
   return (
     <main
       lang={language}
       dir={isArabic ? "rtl" : "ltr"}
-      className={isArabic ? "arabic-page" : ""}
+      className={isArabic ? "arabic-page page-transition" : "page-transition"}
     >
       <nav className="navbar">
         <a href="#home" className="brand">
@@ -446,7 +555,6 @@ export default function Home() {
             value={language}
             onChange={(e) => {
               const newLanguage = e.target.value as Language;
-
               setLanguage(newLanguage);
               localStorage.setItem("archviz-language", newLanguage);
             }}
@@ -550,6 +658,8 @@ export default function Home() {
         </div>
       </section>
 
+      {/* FOUR PORTFOLIO CATEGORIES */}
+
       <section className="portfolio section" id="portfolio">
         <div className="section-heading">
           <div>
@@ -560,87 +670,199 @@ export default function Home() {
           <p>{t.portfolioIntro}</p>
         </div>
 
-        {renderProjectGroup(
-          t.exterior,
-          t.exteriorDescription,
-          exteriorImages,
-          "exterior-renders",
-          "E"
-        )}
+        <div className="portfolio-options">
+          {categories.map((category) => {
+            const previewImage =
+              category.type === "images" ? category.images[0] : null;
 
-        {renderProjectGroup(
-          t.interior,
-          t.interiorDescription,
-          interiorImages,
-          "interior-renders",
-          "I"
-        )}
+            return (
+              <button
+                type="button"
+                className={`portfolio-option portfolio-option-${category.id}`}
+                key={category.id}
+                onClick={() => openCategory(category.id)}
+                aria-label={`${t.openCategory}: ${category.title}`}
+              >
+                <div className="portfolio-option-image">
+                  {previewImage ? (
+                    <img
+                      src={getImageUrl(category.folder, previewImage)}
+                      alt={category.title}
+                      loading="lazy"
+                    />
+                  ) : (
+                    <div className="video-category-preview">
+                      <span className="video-preview-symbol">▶</span>
+                      <span>ARCHI PURE · MOTION</span>
+                    </div>
+                  )}
 
-        {renderProjectGroup(
-          t.competitions,
-          t.competitionsDescription,
-          competitionImages,
-          "national-competitions",
-          "C"
-        )}
+                  <span className="portfolio-option-number">
+                    {category.number}
+                  </span>
+
+                  <span className="portfolio-option-arrow">↗</span>
+                </div>
+
+                <div className="portfolio-option-info">
+                  <div>
+                    <h3>{category.title}</h3>
+                    <p>{category.description}</p>
+                  </div>
+
+                  <span className="portfolio-option-link">
+                    {t.openCategory} <span>↗</span>
+                  </span>
+                </div>
+              </button>
+            );
+          })}
+        </div>
       </section>
 
-      <section className="portfolio section" id="animations">
-        <div className="section-heading">
-          <div>
-            <p className="section-label">{t.animationsLabel}</p>
-            <h2>{t.animationsTitle}</h2>
+      {/* SELECTED CATEGORY GALLERY */}
+
+      {selectedCategory && (
+        <section className="gallery-section" id="selected-gallery">
+          <div className="gallery-inner">
+            <div className="gallery-heading">
+              <div>
+                <p className="section-label">
+                  {selectedCategory.number} / ARCHI PURE PORTFOLIO
+                </p>
+
+                <h2>{selectedCategory.title}</h2>
+
+                <p>{selectedCategory.description}</p>
+              </div>
+
+              <button
+                type="button"
+                className="gallery-close-button"
+                onClick={closeGallery}
+              >
+                <span>×</span> {t.closeGallery}
+              </button>
+            </div>
+
+            {selectedCategory.type === "images" ? (
+              <div className="gallery-grid">
+                {selectedCategory.images.map((image, index) => (
+                  <button
+                    type="button"
+                    className="gallery-image-card"
+                    key={`${selectedCategory.id}-${image}`}
+                    onClick={() => setActiveImageIndex(index)}
+                    aria-label={`${t.image} ${index + 1}`}
+                  >
+                    <img
+                      src={getImageUrl(selectedCategory.folder, image)}
+                      alt={`${selectedCategory.title} ${index + 1}`}
+                      loading="lazy"
+                    />
+
+                    <span className="gallery-image-number">
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
+
+                    <span className="gallery-image-zoom">↗</span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="gallery-video-grid">
+                {animations.map((animation) => (
+                  <article className="gallery-video-card" key={animation.id}>
+                    <div className="gallery-video-frame">
+                      <iframe
+                        src={`https://www.youtube-nocookie.com/embed/${animation.videoId}`}
+                        title={t[animation.titleKey]}
+                        width="100%"
+                        height="100%"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                        referrerPolicy="strict-origin-when-cross-origin"
+                        allowFullScreen
+                      />
+                    </div>
+
+                    <div className="gallery-video-info">
+                      <span>
+                        {t.videoLabel} · {animation.id}
+                      </span>
+                      <h3>{t[animation.titleKey]}</h3>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* FULL-SCREEN IMAGE POP-UP */}
+
+      {selectedImage && selectedCategory && (
+        <div
+          className="image-lightbox"
+          role="dialog"
+          aria-modal="true"
+          aria-label={selectedCategory.title}
+          onClick={closeLightbox}
+        >
+          <button
+            type="button"
+            className="lightbox-close"
+            onClick={closeLightbox}
+            aria-label={t.close}
+          >
+            ×
+          </button>
+
+          <button
+            type="button"
+            className="lightbox-arrow lightbox-previous"
+            onClick={(event) => {
+              event.stopPropagation();
+              showPreviousImage();
+            }}
+            aria-label={t.previous}
+          >
+            {isArabic ? "›" : "‹"}
+          </button>
+
+          <div
+            className="lightbox-content"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <img
+              src={getImageUrl(selectedCategory.folder, selectedImage)}
+              alt={`${selectedCategory.title} ${activeImageIndex! + 1}`}
+            />
+
+            <div className="lightbox-caption">
+              <span>{selectedCategory.title}</span>
+
+              <span>
+                {t.image} {String(activeImageIndex! + 1).padStart(2, "0")}{" "}
+                {t.of}{" "}
+                {String(selectedCategory.images.length).padStart(2, "0")}
+              </span>
+            </div>
           </div>
 
-          <p>{t.animationsDescription}</p>
+          <button
+            type="button"
+            className="lightbox-arrow lightbox-next"
+            onClick={(event) => {
+              event.stopPropagation();
+              showNextImage();
+            }}
+            aria-label={t.next}
+          >
+            {isArabic ? "‹" : "›"}
+          </button>
         </div>
-
-        <div
-          className="animation-grid"
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 420px), 1fr))",
-            gap: "28px",
-          }}
-        >
-          {animations.map((animation) => (
-            <article
-              className="project-card"
-              key={animation.id}
-            >
-              <div
-                style={{
-                  width: "100%",
-                  aspectRatio: "16 / 9",
-                  overflow: "hidden",
-                  background: "#242521",
-                }}
-              >
-                <iframe
-                  src={`https://www.youtube-nocookie.com/embed/${animation.videoId}`}
-                  title={t[animation.titleKey]}
-                  width="100%"
-                  height="100%"
-                  style={{
-                    display: "block",
-                    border: 0,
-                  }}
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                  referrerPolicy="strict-origin-when-cross-origin"
-                  allowFullScreen
-                />
-              </div>
-
-              <div className="project-info">
-                <div>
-                  <p>ARCHITECTURAL ANIMATION · {animation.id}</p>
-                  <h3>{t[animation.titleKey]}</h3>
-                </div>
-              </div>
-            </article>
-          ))}
-        </div>
-      </section>
+      )}
 
       <section className="contact section" id="contact">
         <p className="section-label">{t.contactLabel}</p>
@@ -679,6 +901,691 @@ export default function Home() {
 
         <a href="#home">{t.top} ↑</a>
       </footer>
+
+      {/* PORTFOLIO DESIGN STYLES */}
+
+      <style jsx global>{`
+        .portfolio-options {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 25px;
+        }
+
+        .portfolio-option {
+          display: block;
+          width: 100%;
+          padding: 0;
+          border: 0;
+          background: transparent;
+          color: var(--dark);
+          text-align: left;
+          cursor: pointer;
+          min-width: 0;
+          animation: portfolioCardEnter 0.7s ease both;
+        }
+
+        .portfolio-option:nth-child(2) {
+          animation-delay: 0.08s;
+        }
+
+        .portfolio-option:nth-child(3) {
+          animation-delay: 0.16s;
+        }
+
+        .portfolio-option:nth-child(4) {
+          animation-delay: 0.24s;
+        }
+
+        .portfolio-option-image {
+          height: 360px;
+          position: relative;
+          overflow: hidden;
+          background: #dedbd3;
+        }
+
+        .portfolio-option-image > img {
+          width: 100%;
+          height: 100%;
+          display: block;
+          object-fit: cover;
+          transition:
+            transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1),
+            filter 0.6s ease;
+        }
+
+        .portfolio-option:hover .portfolio-option-image > img {
+          transform: scale(1.075);
+          filter: brightness(0.78);
+        }
+
+        .portfolio-option-image::after {
+          content: "";
+          position: absolute;
+          inset: 0;
+          background: linear-gradient(
+            180deg,
+            rgba(0, 0, 0, 0.2),
+            transparent 40%,
+            rgba(0, 0, 0, 0.15)
+          );
+          pointer-events: none;
+        }
+
+        .portfolio-option-number {
+          position: absolute;
+          z-index: 2;
+          top: 22px;
+          left: 24px;
+          color: white;
+          font-size: 12px;
+          letter-spacing: 2px;
+        }
+
+        .portfolio-option-arrow {
+          position: absolute;
+          z-index: 2;
+          right: 22px;
+          bottom: 20px;
+          width: 45px;
+          height: 45px;
+          border: 1px solid rgba(255, 255, 255, 0.8);
+          border-radius: 50%;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          color: white;
+          font-size: 20px;
+          transition:
+            background 0.3s ease,
+            color 0.3s ease,
+            transform 0.3s ease;
+        }
+
+        .portfolio-option:hover .portfolio-option-arrow {
+          background: var(--gold);
+          border-color: var(--gold);
+          transform: rotate(45deg);
+        }
+
+        .portfolio-option-info {
+          padding: 22px 0 28px;
+          display: flex;
+          align-items: flex-end;
+          justify-content: space-between;
+          gap: 15px;
+          border-bottom: 1px solid var(--line);
+        }
+
+        .portfolio-option-info h3 {
+          font-family: Manrope, sans-serif;
+          font-size: 20px;
+          font-weight: 600;
+          line-height: 1.4;
+          margin-bottom: 8px;
+        }
+
+        .portfolio-option-info p {
+          color: var(--muted);
+          font-size: 12px;
+          line-height: 1.7;
+        }
+
+        .portfolio-option-link {
+          flex-shrink: 0;
+          color: var(--gold);
+          font-size: 10px;
+          white-space: nowrap;
+          transition: color 0.3s ease;
+        }
+
+        .portfolio-option-link span {
+          display: inline-block;
+          margin-left: 5px;
+          transition: transform 0.3s ease;
+        }
+
+        .portfolio-option:hover .portfolio-option-link span {
+          transform: translate(4px, -4px);
+        }
+
+        .video-category-preview {
+          width: 100%;
+          height: 100%;
+          background:
+            radial-gradient(
+              circle at 75% 25%,
+              rgba(182, 155, 112, 0.35),
+              transparent 35%
+            ),
+            linear-gradient(135deg, #242521, #4a4941);
+          color: white;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 22px;
+          font-size: 10px;
+          letter-spacing: 3px;
+          transition: background 0.5s ease;
+        }
+
+        .portfolio-option:hover .video-category-preview {
+          background:
+            radial-gradient(
+              circle at 75% 25%,
+              rgba(182, 155, 112, 0.6),
+              transparent 45%
+            ),
+            linear-gradient(135deg, #242521, #5d594e);
+        }
+
+        .video-preview-symbol {
+          width: 75px;
+          height: 75px;
+          border: 1px solid var(--gold);
+          border-radius: 50%;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding-left: 5px;
+          color: var(--gold);
+          font-size: 22px;
+          transition:
+            transform 0.4s ease,
+            background 0.4s ease;
+        }
+
+        .portfolio-option:hover .video-preview-symbol {
+          transform: scale(1.12);
+          background: rgba(182, 155, 112, 0.15);
+        }
+
+        /* CATEGORY GALLERY */
+
+        .gallery-section {
+          background: #ebe9e2;
+          padding: 100px 10%;
+          animation: galleryEnter 0.55s ease both;
+          scroll-margin-top: 30px;
+        }
+
+        .gallery-inner {
+          max-width: 1500px;
+          margin: 0 auto;
+        }
+
+        .gallery-heading {
+          display: flex;
+          align-items: flex-end;
+          justify-content: space-between;
+          gap: 30px;
+          margin-bottom: 45px;
+        }
+
+        .gallery-heading h2 {
+          margin: 20px 0 12px;
+          font-family: Manrope, sans-serif;
+          font-size: clamp(32px, 4vw, 52px);
+          font-weight: 500;
+          letter-spacing: -2px;
+          line-height: 1.2;
+        }
+
+        .gallery-heading > div > p:last-child {
+          color: var(--muted);
+          font-size: 13px;
+          line-height: 1.8;
+        }
+
+        .gallery-close-button {
+          flex-shrink: 0;
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          border: 1px solid #b9b5aa;
+          background: transparent;
+          padding: 13px 17px;
+          color: var(--dark);
+          font-size: 11px;
+          cursor: pointer;
+          transition: all 0.3s ease;
+        }
+
+        .gallery-close-button:hover {
+          background: var(--dark);
+          border-color: var(--dark);
+          color: white;
+        }
+
+        .gallery-close-button span {
+          font-size: 18px;
+        }
+
+        .gallery-grid {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 16px;
+        }
+
+        .gallery-image-card {
+          position: relative;
+          display: block;
+          width: 100%;
+          height: 280px;
+          padding: 0;
+          overflow: hidden;
+          border: 0;
+          background: #d5d1c7;
+          cursor: zoom-in;
+          text-align: left;
+        }
+
+        .gallery-image-card img {
+          display: block;
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+          transition:
+            transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1),
+            filter 0.5s ease;
+        }
+
+        .gallery-image-card:hover img {
+          transform: scale(1.07);
+          filter: brightness(0.75);
+        }
+
+        .gallery-image-number {
+          position: absolute;
+          top: 15px;
+          left: 17px;
+          color: white;
+          font-size: 11px;
+          letter-spacing: 1px;
+          text-shadow: 0 1px 8px rgba(0, 0, 0, 0.4);
+        }
+
+        .gallery-image-zoom {
+          position: absolute;
+          right: 16px;
+          bottom: 15px;
+          color: white;
+          font-size: 22px;
+          opacity: 0;
+          transform: translateY(8px);
+          transition:
+            opacity 0.3s ease,
+            transform 0.3s ease;
+        }
+
+        .gallery-image-card:hover .gallery-image-zoom {
+          opacity: 1;
+          transform: translateY(0);
+        }
+
+        /* VIDEO GALLERY */
+
+        .gallery-video-grid {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 25px;
+        }
+
+        .gallery-video-card {
+          min-width: 0;
+          background: var(--background);
+        }
+
+        .gallery-video-frame {
+          width: 100%;
+          aspect-ratio: 16 / 9;
+          background: var(--dark);
+          overflow: hidden;
+        }
+
+        .gallery-video-frame iframe {
+          display: block;
+          width: 100%;
+          height: 100%;
+          border: 0;
+        }
+
+        .gallery-video-info {
+          padding: 20px 22px 24px;
+        }
+
+        .gallery-video-info > span {
+          color: var(--gold);
+          font-size: 9px;
+          letter-spacing: 1.5px;
+        }
+
+        .gallery-video-info h3 {
+          margin-top: 10px;
+          font-family: Manrope, sans-serif;
+          font-size: 18px;
+          font-weight: 600;
+        }
+
+        /* IMAGE LIGHTBOX */
+
+        .image-lightbox {
+          position: fixed;
+          inset: 0;
+          z-index: 9999;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 25px;
+          padding: 65px 85px;
+          background: rgba(17, 18, 16, 0.96);
+          backdrop-filter: blur(12px);
+          animation: lightboxFadeIn 0.25s ease both;
+        }
+
+        .lightbox-content {
+          width: 100%;
+          height: 100%;
+          max-width: 1250px;
+          min-width: 0;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          animation: lightboxImageEnter 0.4s ease both;
+        }
+
+        .lightbox-content img {
+          display: block;
+          max-width: 100%;
+          max-height: calc(100% - 55px);
+          width: auto;
+          height: auto;
+          object-fit: contain;
+          box-shadow: 0 20px 80px rgba(0, 0, 0, 0.35);
+        }
+
+        .lightbox-caption {
+          width: 100%;
+          display: flex;
+          justify-content: space-between;
+          gap: 20px;
+          padding-top: 18px;
+          color: white;
+          font-size: 11px;
+          letter-spacing: 0.5px;
+        }
+
+        .lightbox-caption span:last-child {
+          color: #c4aa82;
+          white-space: nowrap;
+        }
+
+        .lightbox-close {
+          position: absolute;
+          top: 25px;
+          right: 35px;
+          width: 45px;
+          height: 45px;
+          border: 1px solid rgba(255, 255, 255, 0.35);
+          border-radius: 50%;
+          background: transparent;
+          color: white;
+          font-size: 30px;
+          font-weight: 300;
+          line-height: 1;
+          cursor: pointer;
+          transition:
+            background 0.3s ease,
+            transform 0.3s ease;
+        }
+
+        .lightbox-close:hover {
+          background: var(--gold);
+          transform: rotate(90deg);
+          border-color: var(--gold);
+        }
+
+        .lightbox-arrow {
+          flex-shrink: 0;
+          width: 48px;
+          height: 48px;
+          border: 1px solid rgba(255, 255, 255, 0.4);
+          border-radius: 50%;
+          background: transparent;
+          color: white;
+          font-size: 32px;
+          font-weight: 300;
+          line-height: 1;
+          cursor: pointer;
+          transition: all 0.3s ease;
+        }
+
+        .lightbox-arrow:hover {
+          background: var(--gold);
+          border-color: var(--gold);
+          transform: scale(1.08);
+        }
+
+        /* ANIMATIONS */
+
+        @keyframes portfolioCardEnter {
+          from {
+            opacity: 0;
+            transform: translateY(25px);
+          }
+
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+
+        @keyframes galleryEnter {
+          from {
+            opacity: 0;
+            transform: translateY(18px);
+          }
+
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+
+        @keyframes lightboxFadeIn {
+          from {
+            opacity: 0;
+          }
+
+          to {
+            opacity: 1;
+          }
+        }
+
+        @keyframes lightboxImageEnter {
+          from {
+            opacity: 0;
+            transform: scale(0.97);
+          }
+
+          to {
+            opacity: 1;
+            transform: scale(1);
+          }
+        }
+
+        /* RTL */
+
+        .arabic-page .portfolio-option {
+          text-align: right;
+        }
+
+        .arabic-page .portfolio-option-number {
+          left: auto;
+          right: 24px;
+        }
+
+        .arabic-page .portfolio-option-arrow {
+          right: auto;
+          left: 22px;
+        }
+
+        .arabic-page .gallery-image-number {
+          left: auto;
+          right: 17px;
+        }
+
+        .arabic-page .gallery-image-zoom {
+          right: auto;
+          left: 16px;
+        }
+
+        .arabic-page .lightbox-close {
+          right: auto;
+          left: 35px;
+        }
+
+        .arabic-page .portfolio-option-link span {
+          margin-left: 0;
+          margin-right: 5px;
+        }
+
+        /* TABLETS */
+
+        @media (max-width: 900px) {
+          .portfolio-option-image {
+            height: 290px;
+          }
+
+          .gallery-section {
+            padding: 80px 6%;
+          }
+
+          .gallery-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+
+          .gallery-image-card {
+            height: 250px;
+          }
+        }
+
+        /* MOBILE */
+
+        @media (max-width: 650px) {
+          .portfolio-options {
+            grid-template-columns: 1fr;
+            gap: 12px;
+          }
+
+          .portfolio-option-image {
+            height: 280px;
+          }
+
+          .portfolio-option-info {
+            padding: 17px 0 23px;
+          }
+
+          .portfolio-option-info h3 {
+            font-size: 17px;
+          }
+
+          .portfolio-option-info p {
+            font-size: 11px;
+          }
+
+          .portfolio-option-link {
+            font-size: 9px;
+          }
+
+          .gallery-section {
+            padding: 65px 7%;
+          }
+
+          .gallery-heading {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 22px;
+          }
+
+          .gallery-heading h2 {
+            font-size: 34px;
+            letter-spacing: -1px;
+          }
+
+          .gallery-close-button {
+            align-self: flex-start;
+          }
+
+          .gallery-grid {
+            grid-template-columns: 1fr;
+            gap: 12px;
+          }
+
+          .gallery-image-card {
+            height: 270px;
+          }
+
+          .gallery-video-grid {
+            grid-template-columns: 1fr;
+            gap: 20px;
+          }
+
+          .image-lightbox {
+            gap: 8px;
+            padding: 65px 10px 35px;
+          }
+
+          .lightbox-content {
+            height: 100%;
+          }
+
+          .lightbox-content img {
+            max-width: 100%;
+            max-height: calc(100% - 55px);
+          }
+
+          .lightbox-arrow {
+            width: 35px;
+            height: 35px;
+            font-size: 25px;
+          }
+
+          .lightbox-close {
+            top: 15px;
+            right: 15px;
+            width: 38px;
+            height: 38px;
+            font-size: 25px;
+          }
+
+          .arabic-page .lightbox-close {
+            right: auto;
+            left: 15px;
+          }
+
+          .lightbox-caption {
+            font-size: 9px;
+          }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .portfolio-option,
+          .gallery-section,
+          .image-lightbox,
+          .lightbox-content {
+            animation: none !important;
+          }
+
+          .portfolio-option-image > img,
+          .gallery-image-card img,
+          .portfolio-option-arrow,
+          .gallery-image-zoom {
+            transition: none !important;
+          }
+        }
+      `}</style>
     </main>
   );
 }
