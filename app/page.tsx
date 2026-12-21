@@ -1,6 +1,8 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
@@ -296,6 +298,7 @@ export default function Home() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
+  const [portalReady, setPortalReady] = useState(false);
 
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [activeImageIndex, setActiveImageIndex] = useState<number | null>(null);
@@ -306,6 +309,10 @@ export default function Home() {
     competitions: 0,
     animations: 0,
   });
+
+  useEffect(() => {
+    setPortalReady(true);
+  }, []);
 
   useEffect(() => {
     const savedLanguage = localStorage.getItem("archviz-language");
@@ -536,6 +543,77 @@ export default function Home() {
     router.replace("/");
     router.refresh();
   }
+
+  const lightbox = selectedImage && selectedCategory ? (
+    <div
+      className={`image-lightbox${isArabic ? " lightbox-rtl" : ""}`}
+      role="dialog"
+      aria-modal="true"
+      aria-label={selectedCategory.title}
+      onClick={closeLightbox}
+    >
+      <button
+        type="button"
+        className="lightbox-close"
+        onClick={closeLightbox}
+        aria-label={t.close}
+      >
+        ×
+      </button>
+
+      <button
+        type="button"
+        className="lightbox-arrow lightbox-previous"
+        onClick={(event) => {
+          event.stopPropagation();
+          showPreviousImage();
+        }}
+        aria-label={t.previous}
+      >
+        {isArabic ? "›" : "‹"}
+      </button>
+
+      <div
+        className="lightbox-content"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="lightbox-photo-wrap">
+          <img
+            key={`${selectedCategory.id}-${selectedImage}`}
+            className="lightbox-photo"
+            src={getImageUrl(selectedCategory.folder, selectedImage)}
+            alt={`${selectedCategory.title} ${activeImageIndex! + 1}`}
+          />
+
+          <span className="image-watermark lightbox-watermark">
+            <img src={LOGO_PATH} alt="Archi Pure" />
+          </span>
+        </div>
+
+        <div className="lightbox-caption">
+          <span>{selectedCategory.title}</span>
+
+          <span>
+            {t.image} {String(activeImageIndex! + 1).padStart(2, "0")}{" "}
+            {t.of}{" "}
+            {String(selectedCategory.images.length).padStart(2, "0")}
+          </span>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        className="lightbox-arrow lightbox-next"
+        onClick={(event) => {
+          event.stopPropagation();
+          showNextImage();
+        }}
+        aria-label={t.next}
+      >
+        {isArabic ? "‹" : "›"}
+      </button>
+    </div>
+  ) : null;
 
   return (
     <main
@@ -875,75 +953,7 @@ export default function Home() {
         </section>
       )}
 
-      {selectedImage && selectedCategory && (
-        <div
-          className="image-lightbox"
-          role="dialog"
-          aria-modal="true"
-          aria-label={selectedCategory.title}
-          onClick={closeLightbox}
-        >
-          <button
-            type="button"
-            className="lightbox-close"
-            onClick={closeLightbox}
-            aria-label={t.close}
-          >
-            ×
-          </button>
-
-          <button
-            type="button"
-            className="lightbox-arrow lightbox-previous"
-            onClick={(event) => {
-              event.stopPropagation();
-              showPreviousImage();
-            }}
-            aria-label={t.previous}
-          >
-            {isArabic ? "›" : "‹"}
-          </button>
-
-          <div
-            className="lightbox-content"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="lightbox-photo-wrap">
-              <img
-                className="lightbox-photo"
-                src={getImageUrl(selectedCategory.folder, selectedImage)}
-                alt={`${selectedCategory.title} ${activeImageIndex! + 1}`}
-              />
-
-              <span className="image-watermark lightbox-watermark">
-                <img src={LOGO_PATH} alt="Archi Pure" />
-              </span>
-            </div>
-
-            <div className="lightbox-caption">
-              <span>{selectedCategory.title}</span>
-
-              <span>
-                {t.image} {String(activeImageIndex! + 1).padStart(2, "0")}{" "}
-                {t.of}{" "}
-                {String(selectedCategory.images.length).padStart(2, "0")}
-              </span>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            className="lightbox-arrow lightbox-next"
-            onClick={(event) => {
-              event.stopPropagation();
-              showNextImage();
-            }}
-            aria-label={t.next}
-          >
-            {isArabic ? "‹" : "›"}
-          </button>
-        </div>
-      )}
+      {portalReady && lightbox && createPortal(lightbox, document.body)}
 
       <section className="contact section" id="contact">
         <p className="section-label">{t.contactLabel}</p>
@@ -1047,7 +1057,7 @@ export default function Home() {
           filter: brightness(0.82);
         }
 
-        /* IMAGE WATERMARK */
+        /* TRANSPARENT PNG WATERMARK */
 
         .image-watermark {
           position: absolute;
@@ -1059,12 +1069,12 @@ export default function Home() {
           justify-content: center;
           width: 76px;
           height: 35px;
-          padding: 4px 7px;
-          overflow: hidden;
-          background: rgba(255, 255, 255, 0.76);
-          border: 1px solid rgba(255, 255, 255, 0.55);
-          border-radius: 3px;
-          box-shadow: 0 2px 12px rgba(0, 0, 0, 0.16);
+          padding: 0;
+          overflow: visible;
+          background: transparent;
+          border: 0;
+          border-radius: 0;
+          box-shadow: none;
           pointer-events: none;
           opacity: 0.88;
           transition:
@@ -1077,6 +1087,7 @@ export default function Home() {
           width: 100%;
           height: 100%;
           object-fit: contain;
+          background: transparent;
         }
 
         .portfolio-option:hover .thumbnail-watermark,
@@ -1099,10 +1110,10 @@ export default function Home() {
         }
 
         .lightbox-watermark {
-          width: 90px;
-          height: 42px;
-          left: 18px;
-          bottom: 18px;
+          width: 105px;
+          height: 52px;
+          left: 20px;
+          bottom: 20px;
           opacity: 0.9;
         }
 
@@ -1521,21 +1532,22 @@ export default function Home() {
           font-weight: 600;
         }
 
-        /* IMAGE LIGHTBOX */
+        /* IMAGE LIGHTBOX - RENDERED THROUGH PORTAL */
 
         .image-lightbox {
           position: fixed;
           inset: 0;
-          z-index: 9999;
+          z-index: 2147483647;
           display: flex;
           align-items: center;
           justify-content: center;
           gap: 25px;
           padding: 75px 85px 45px;
-          background: rgba(17, 18, 16, 0.96);
+          background: rgba(17, 18, 16, 0.97);
           backdrop-filter: blur(12px);
           -webkit-backdrop-filter: blur(12px);
           animation: lightboxFadeIn 0.35s ease both;
+          isolation: isolate;
         }
 
         .lightbox-content {
@@ -1759,7 +1771,7 @@ export default function Home() {
 
         .arabic-page .lightbox-watermark {
           left: auto;
-          right: 18px;
+          right: 20px;
         }
 
         .arabic-page .lightbox-close {
@@ -1900,8 +1912,8 @@ export default function Home() {
           }
 
           .lightbox-watermark {
-            width: 72px;
-            height: 34px;
+            width: 78px;
+            height: 39px;
             left: 10px;
             bottom: 10px;
           }
