@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -298,7 +299,6 @@ export default function Home() {
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [activeImageIndex, setActiveImageIndex] = useState<number | null>(null);
 
-  // Each category has its own rotating thumbnail.
   const [previewIndices, setPreviewIndices] = useState({
     exterior: 0,
     interior: 0,
@@ -372,7 +372,7 @@ export default function Home() {
     };
   }, []);
 
-  // Rotate every category thumbnail every 3 seconds.
+  // Rotate each category thumbnail every 10 seconds.
   useEffect(() => {
     const interval = window.setInterval(() => {
       setPreviewIndices((current) => ({
@@ -382,7 +382,7 @@ export default function Home() {
           (current.competitions + 1) % competitionImages.length,
         animations: (current.animations + 1) % animations.length,
       }));
-    }, 3000);
+    }, 10000);
 
     return () => window.clearInterval(interval);
   }, []);
@@ -695,8 +695,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* FOUR PORTFOLIO CATEGORIES */}
-
       <section className="portfolio section" id="portfolio">
         <div className="section-heading">
           <div>
@@ -746,6 +744,19 @@ export default function Home() {
                     loading="eager"
                   />
 
+                  <div className="portfolio-half-cover">
+                    <span className="cover-category-number">
+                      {category.number}
+                    </span>
+                    <span className="cover-category-title">
+                      {category.title}
+                    </span>
+                    <span className="cover-category-line" />
+                    <span className="cover-category-action">
+                      {t.openCategory} <span>↗</span>
+                    </span>
+                  </div>
+
                   {category.type === "videos" && (
                     <span className="video-preview-symbol">▶</span>
                   )}
@@ -772,8 +783,6 @@ export default function Home() {
           })}
         </div>
       </section>
-
-      {/* SELECTED CATEGORY GALLERY */}
 
       {selectedCategory && (
         <section
@@ -855,8 +864,6 @@ export default function Home() {
           </div>
         </section>
       )}
-
-      {/* FULL-SCREEN IMAGE POP-UP */}
 
       {selectedImage && selectedCategory && (
         <div
@@ -959,8 +966,6 @@ export default function Home() {
         <a href="#home">{t.top} ↑</a>
       </footer>
 
-      {/* PORTFOLIO DESIGN STYLES */}
-
       <style jsx global>{`
         .portfolio-options {
           display: grid;
@@ -1004,6 +1009,7 @@ export default function Home() {
           height: 360px;
           position: relative;
           overflow: hidden;
+          isolation: isolate;
           background: #dedbd3;
         }
 
@@ -1012,44 +1018,168 @@ export default function Home() {
           height: 100%;
           display: block;
           object-fit: cover;
-          animation: thumbnailFade 0.8s ease both;
+          animation: thumbnailFade 1.4s cubic-bezier(0.22, 1, 0.36, 1) both;
           transition:
-            transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1),
-            filter 0.6s ease;
+            transform 1.4s cubic-bezier(0.2, 0.7, 0.2, 1),
+            filter 1.1s ease;
+          will-change: transform, opacity;
         }
 
         .portfolio-option:hover .portfolio-option-image > img {
-          transform: scale(1.075);
-          filter: brightness(0.78);
+          transform: scale(1.055);
+          filter: brightness(0.82);
         }
 
-        .portfolio-option-image::after {
+        /* MODERN HALF-COVER */
+
+        .portfolio-half-cover {
+          position: absolute;
+          z-index: 3;
+          top: 0;
+          right: 0;
+          width: 50%;
+          height: 100%;
+          display: flex;
+          flex-direction: column;
+          align-items: flex-start;
+          justify-content: center;
+          padding: 35px;
+          overflow: hidden;
+          color: white;
+          text-align: left;
+          background: linear-gradient(
+            135deg,
+            rgba(36, 37, 33, 0.82),
+            rgba(36, 37, 33, 0.57)
+          );
+          border-left: 1px solid rgba(255, 255, 255, 0.2);
+          backdrop-filter: blur(5px);
+          -webkit-backdrop-filter: blur(5px);
+          transition:
+            background 0.8s ease,
+            backdrop-filter 0.8s ease,
+            border-color 0.8s ease;
+          pointer-events: none;
+        }
+
+        .portfolio-half-cover::before {
           content: "";
           position: absolute;
-          inset: 0;
+          top: 0;
+          left: 0;
+          width: 3px;
+          height: 100%;
+          background: var(--gold);
+          transform: scaleY(0.25);
+          transform-origin: center;
+          transition: transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1);
+        }
+
+        .portfolio-half-cover::after {
+          content: "";
+          position: absolute;
+          width: 190px;
+          height: 190px;
+          right: -95px;
+          bottom: -95px;
+          border: 1px solid rgba(255, 255, 255, 0.18);
+          border-radius: 50%;
+          transition:
+            transform 1s ease,
+            opacity 0.8s ease;
+        }
+
+        .portfolio-option:hover .portfolio-half-cover {
           background: linear-gradient(
-            180deg,
-            rgba(0, 0, 0, 0.2),
-            transparent 40%,
-            rgba(0, 0, 0, 0.15)
+            135deg,
+            rgba(36, 37, 33, 0.9),
+            rgba(36, 37, 33, 0.7)
           );
-          pointer-events: none;
+          border-color: rgba(182, 155, 112, 0.7);
+        }
+
+        .portfolio-option:hover .portfolio-half-cover::before {
+          transform: scaleY(1);
+        }
+
+        .portfolio-option:hover .portfolio-half-cover::after {
+          transform: scale(1.35);
+          opacity: 0.65;
+        }
+
+        .cover-category-number {
+          margin-bottom: 24px;
+          color: var(--gold);
+          font-family: Manrope, sans-serif;
+          font-size: 11px;
+          letter-spacing: 3px;
+        }
+
+        .cover-category-title {
+          max-width: 100%;
+          font-family: Manrope, sans-serif;
+          font-size: clamp(17px, 1.8vw, 25px);
+          font-weight: 500;
+          line-height: 1.45;
+          letter-spacing: -0.5px;
+          text-wrap: balance;
+        }
+
+        .cover-category-line {
+          display: block;
+          width: 42px;
+          height: 1px;
+          margin: 22px 0;
+          background: var(--gold);
+          transition: width 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
+        }
+
+        .portfolio-option:hover .cover-category-line {
+          width: 75px;
+        }
+
+        .cover-category-action {
+          display: inline-flex;
+          align-items: center;
+          gap: 12px;
+          color: rgba(255, 255, 255, 0.85);
+          font-size: 10px;
+          letter-spacing: 0.5px;
+          transition:
+            color 0.5s ease,
+            gap 0.5s ease;
+        }
+
+        .cover-category-action > span {
+          color: var(--gold);
+          font-size: 16px;
+          transition: transform 0.5s ease;
+        }
+
+        .portfolio-option:hover .cover-category-action {
+          color: white;
+          gap: 17px;
+        }
+
+        .portfolio-option:hover .cover-category-action > span {
+          transform: translate(3px, -3px);
         }
 
         .portfolio-option-number {
           position: absolute;
-          z-index: 2;
+          z-index: 4;
           top: 22px;
           left: 24px;
           color: white;
           font-size: 12px;
           letter-spacing: 2px;
           pointer-events: none;
+          text-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
         }
 
         .portfolio-option-arrow {
           position: absolute;
-          z-index: 2;
+          z-index: 4;
           right: 22px;
           bottom: 20px;
           width: 45px;
@@ -1062,9 +1192,9 @@ export default function Home() {
           color: white;
           font-size: 20px;
           transition:
-            background 0.3s ease,
-            color 0.3s ease,
-            transform 0.3s ease;
+            background 0.5s ease,
+            color 0.5s ease,
+            transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
           pointer-events: none;
         }
 
@@ -1118,9 +1248,9 @@ export default function Home() {
 
         .video-preview-symbol {
           position: absolute;
-          z-index: 2;
+          z-index: 5;
           top: 50%;
-          left: 50%;
+          left: 25%;
           transform: translate(-50%, -50%);
           width: 75px;
           height: 75px;
@@ -1131,17 +1261,17 @@ export default function Home() {
           justify-content: center;
           padding-left: 5px;
           color: white;
-          background: rgba(36, 37, 33, 0.35);
+          background: rgba(36, 37, 33, 0.45);
           font-size: 22px;
           transition:
-            transform 0.4s ease,
-            background 0.4s ease;
+            transform 0.6s ease,
+            background 0.6s ease;
           pointer-events: none;
         }
 
         .portfolio-option:hover .video-preview-symbol {
           transform: translate(-50%, -50%) scale(1.12);
-          background: rgba(182, 155, 112, 0.35);
+          background: rgba(182, 155, 112, 0.45);
         }
 
         /* CATEGORY GALLERY */
@@ -1149,7 +1279,7 @@ export default function Home() {
         .gallery-section {
           background: #ebe9e2;
           padding: 100px 10%;
-          animation: galleryEnter 0.55s ease both;
+          animation: galleryEnter 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
           scroll-margin-top: 30px;
         }
 
@@ -1192,7 +1322,7 @@ export default function Home() {
           color: var(--dark);
           font-size: 11px;
           cursor: pointer;
-          transition: all 0.3s ease;
+          transition: all 0.4s ease;
         }
 
         .gallery-close-button:hover {
@@ -1230,8 +1360,8 @@ export default function Home() {
           height: 100%;
           object-fit: cover;
           transition:
-            transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1),
-            filter 0.5s ease;
+            transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1),
+            filter 0.7s ease;
         }
 
         .gallery-image-card:hover img {
@@ -1258,8 +1388,8 @@ export default function Home() {
           opacity: 0;
           transform: translateY(8px);
           transition:
-            opacity 0.3s ease,
-            transform 0.3s ease;
+            opacity 0.4s ease,
+            transform 0.4s ease;
         }
 
         .gallery-image-card:hover .gallery-image-zoom {
@@ -1324,7 +1454,7 @@ export default function Home() {
           padding: 65px 85px;
           background: rgba(17, 18, 16, 0.96);
           backdrop-filter: blur(12px);
-          animation: lightboxFadeIn 0.25s ease both;
+          animation: lightboxFadeIn 0.35s ease both;
         }
 
         .lightbox-content {
@@ -1336,7 +1466,7 @@ export default function Home() {
           flex-direction: column;
           align-items: center;
           justify-content: center;
-          animation: lightboxImageEnter 0.4s ease both;
+          animation: lightboxImageEnter 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
         }
 
         .lightbox-content img {
@@ -1380,8 +1510,8 @@ export default function Home() {
           line-height: 1;
           cursor: pointer;
           transition:
-            background 0.3s ease,
-            transform 0.3s ease;
+            background 0.4s ease,
+            transform 0.4s ease;
         }
 
         .lightbox-close:hover {
@@ -1402,7 +1532,7 @@ export default function Home() {
           font-weight: 300;
           line-height: 1;
           cursor: pointer;
-          transition: all 0.3s ease;
+          transition: all 0.4s ease;
         }
 
         .lightbox-arrow:hover {
@@ -1427,8 +1557,8 @@ export default function Home() {
 
         @keyframes thumbnailFade {
           from {
-            opacity: 0.35;
-            transform: scale(1.025);
+            opacity: 0;
+            transform: scale(1.035);
           }
 
           to {
@@ -1440,7 +1570,7 @@ export default function Home() {
         @keyframes galleryEnter {
           from {
             opacity: 0;
-            transform: translateY(18px);
+            transform: translateY(22px);
           }
 
           to {
@@ -1487,6 +1617,29 @@ export default function Home() {
           left: 22px;
         }
 
+        .arabic-page .portfolio-half-cover {
+          right: auto;
+          left: 0;
+          align-items: flex-end;
+          text-align: right;
+          border-left: 0;
+          border-right: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .arabic-page .portfolio-half-cover::before {
+          left: auto;
+          right: 0;
+        }
+
+        .arabic-page .portfolio-half-cover::after {
+          right: auto;
+          left: -95px;
+        }
+
+        .arabic-page .cover-category-action {
+          flex-direction: row-reverse;
+        }
+
         .arabic-page .gallery-image-number {
           left: auto;
           right: 17px;
@@ -1514,6 +1667,14 @@ export default function Home() {
             height: 290px;
           }
 
+          .portfolio-half-cover {
+            padding: 24px;
+          }
+
+          .cover-category-title {
+            font-size: 18px;
+          }
+
           .gallery-section {
             padding: 80px 6%;
           }
@@ -1537,6 +1698,26 @@ export default function Home() {
 
           .portfolio-option-image {
             height: 280px;
+          }
+
+          .portfolio-half-cover {
+            padding: 24px;
+          }
+
+          .cover-category-number {
+            margin-bottom: 15px;
+          }
+
+          .cover-category-title {
+            font-size: 19px;
+          }
+
+          .cover-category-line {
+            margin: 15px 0;
+          }
+
+          .cover-category-action {
+            font-size: 9px;
           }
 
           .portfolio-option-info {
@@ -1637,7 +1818,10 @@ export default function Home() {
           .portfolio-option-image > img,
           .gallery-image-card img,
           .portfolio-option-arrow,
-          .gallery-image-zoom {
+          .gallery-image-zoom,
+          .portfolio-half-cover,
+          .portfolio-half-cover::before,
+          .portfolio-half-cover::after {
             transition: none !important;
           }
         }
