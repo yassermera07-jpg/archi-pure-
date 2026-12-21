@@ -298,6 +298,14 @@ export default function Home() {
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [activeImageIndex, setActiveImageIndex] = useState<number | null>(null);
 
+  // Each category has its own rotating thumbnail.
+  const [previewIndices, setPreviewIndices] = useState({
+    exterior: 0,
+    interior: 0,
+    competitions: 0,
+    animations: 0,
+  });
+
   useEffect(() => {
     const savedLanguage = localStorage.getItem("archviz-language");
 
@@ -364,6 +372,35 @@ export default function Home() {
     };
   }, []);
 
+  // Rotate every category thumbnail every 3 seconds.
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      setPreviewIndices((current) => ({
+        exterior: (current.exterior + 1) % exteriorImages.length,
+        interior: (current.interior + 1) % interiorImages.length,
+        competitions:
+          (current.competitions + 1) % competitionImages.length,
+        animations: (current.animations + 1) % animations.length,
+      }));
+    }, 3000);
+
+    return () => window.clearInterval(interval);
+  }, []);
+
+  // Automatically scroll to the gallery after clicking a category.
+  useEffect(() => {
+    if (!activeCategory) return;
+
+    const timeout = window.setTimeout(() => {
+      document.getElementById("selected-gallery")?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }, 100);
+
+    return () => window.clearTimeout(timeout);
+  }, [activeCategory]);
+
   const t = translations[language];
   const isArabic = language === "ar";
 
@@ -421,8 +458,8 @@ export default function Home() {
   }
 
   function openCategory(categoryId: string) {
-    setActiveCategory(categoryId);
     setActiveImageIndex(null);
+    setActiveCategory(categoryId);
   }
 
   function closeGallery() {
@@ -672,8 +709,26 @@ export default function Home() {
 
         <div className="portfolio-options">
           {categories.map((category) => {
+            const previewIndex =
+              previewIndices[
+                category.id as keyof typeof previewIndices
+              ];
+
             const previewImage =
-              category.type === "images" ? category.images[0] : null;
+              category.type === "images"
+                ? category.images[previewIndex]
+                : null;
+
+            const previewVideo =
+              category.type === "videos"
+                ? animations[previewIndex % animations.length]
+                : null;
+
+            const previewUrl = previewImage
+              ? getImageUrl(category.folder, previewImage)
+              : previewVideo
+                ? `https://img.youtube.com/vi/${previewVideo.videoId}/hqdefault.jpg`
+                : "";
 
             return (
               <button
@@ -684,17 +739,15 @@ export default function Home() {
                 aria-label={`${t.openCategory}: ${category.title}`}
               >
                 <div className="portfolio-option-image">
-                  {previewImage ? (
-                    <img
-                      src={getImageUrl(category.folder, previewImage)}
-                      alt={category.title}
-                      loading="lazy"
-                    />
-                  ) : (
-                    <div className="video-category-preview">
-                      <span className="video-preview-symbol">▶</span>
-                      <span>ARCHI PURE · MOTION</span>
-                    </div>
+                  <img
+                    key={`${category.id}-${previewIndex}`}
+                    src={previewUrl}
+                    alt={category.title}
+                    loading="eager"
+                  />
+
+                  {category.type === "videos" && (
+                    <span className="video-preview-symbol">▶</span>
                   )}
 
                   <span className="portfolio-option-number">
@@ -723,7 +776,11 @@ export default function Home() {
       {/* SELECTED CATEGORY GALLERY */}
 
       {selectedCategory && (
-        <section className="gallery-section" id="selected-gallery">
+        <section
+          className="gallery-section"
+          id="selected-gallery"
+          key={selectedCategory.id}
+        >
           <div className="gallery-inner">
             <div className="gallery-heading">
               <div>
@@ -921,7 +978,14 @@ export default function Home() {
           text-align: left;
           cursor: pointer;
           min-width: 0;
+          appearance: none;
+          -webkit-appearance: none;
           animation: portfolioCardEnter 0.7s ease both;
+        }
+
+        .portfolio-option:focus-visible {
+          outline: 2px solid var(--gold);
+          outline-offset: 5px;
         }
 
         .portfolio-option:nth-child(2) {
@@ -948,6 +1012,7 @@ export default function Home() {
           height: 100%;
           display: block;
           object-fit: cover;
+          animation: thumbnailFade 0.8s ease both;
           transition:
             transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1),
             filter 0.6s ease;
@@ -979,6 +1044,7 @@ export default function Home() {
           color: white;
           font-size: 12px;
           letter-spacing: 2px;
+          pointer-events: none;
         }
 
         .portfolio-option-arrow {
@@ -999,6 +1065,7 @@ export default function Home() {
             background 0.3s ease,
             color 0.3s ease,
             transform 0.3s ease;
+          pointer-events: none;
         }
 
         .portfolio-option:hover .portfolio-option-arrow {
@@ -1036,6 +1103,7 @@ export default function Home() {
           font-size: 10px;
           white-space: nowrap;
           transition: color 0.3s ease;
+          pointer-events: none;
         }
 
         .portfolio-option-link span {
@@ -1048,38 +1116,12 @@ export default function Home() {
           transform: translate(4px, -4px);
         }
 
-        .video-category-preview {
-          width: 100%;
-          height: 100%;
-          background:
-            radial-gradient(
-              circle at 75% 25%,
-              rgba(182, 155, 112, 0.35),
-              transparent 35%
-            ),
-            linear-gradient(135deg, #242521, #4a4941);
-          color: white;
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          justify-content: center;
-          gap: 22px;
-          font-size: 10px;
-          letter-spacing: 3px;
-          transition: background 0.5s ease;
-        }
-
-        .portfolio-option:hover .video-category-preview {
-          background:
-            radial-gradient(
-              circle at 75% 25%,
-              rgba(182, 155, 112, 0.6),
-              transparent 45%
-            ),
-            linear-gradient(135deg, #242521, #5d594e);
-        }
-
         .video-preview-symbol {
+          position: absolute;
+          z-index: 2;
+          top: 50%;
+          left: 50%;
+          transform: translate(-50%, -50%);
           width: 75px;
           height: 75px;
           border: 1px solid var(--gold);
@@ -1088,16 +1130,18 @@ export default function Home() {
           align-items: center;
           justify-content: center;
           padding-left: 5px;
-          color: var(--gold);
+          color: white;
+          background: rgba(36, 37, 33, 0.35);
           font-size: 22px;
           transition:
             transform 0.4s ease,
             background 0.4s ease;
+          pointer-events: none;
         }
 
         .portfolio-option:hover .video-preview-symbol {
-          transform: scale(1.12);
-          background: rgba(182, 155, 112, 0.15);
+          transform: translate(-50%, -50%) scale(1.12);
+          background: rgba(182, 155, 112, 0.35);
         }
 
         /* CATEGORY GALLERY */
@@ -1378,6 +1422,18 @@ export default function Home() {
           to {
             opacity: 1;
             transform: translateY(0);
+          }
+        }
+
+        @keyframes thumbnailFade {
+          from {
+            opacity: 0.35;
+            transform: scale(1.025);
+          }
+
+          to {
+            opacity: 1;
+            transform: scale(1);
           }
         }
 
