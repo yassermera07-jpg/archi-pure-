@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -52,29 +53,27 @@ const translations = {
     selected: "03 / SÉLECTION DE PROJETS",
     works: "Nos réalisations.",
     portfolioIntro:
-      "Une sélection de références architecturales et de visualisations.",
-    categories: [
-      "ARCHITECTURE · EXTÉRIEUR",
-      "INTÉRIEUR · VISUALISATION",
-      "ARCHITECTURE · RÉSIDENTIEL",
-    ],
-    projectNames: [
-      "Résidence contemporaine",
-      "Salon moderne",
-      "Villa minimaliste",
-    ],
-    locations: [
-      "Architecture résidentielle",
-      "Design intérieur",
-      "Visualisation extérieure",
-    ],
-    contactLabel: "04 / VOTRE PROJET COMMENCE ICI",
+      "Découvrez une sélection de nos rendus architecturaux et projets de conception.",
+    exterior: "Architecture extérieure",
+    interior: "Architecture intérieure",
+    competitions: "Concours nationaux d'architecture en Algérie",
+    exteriorDescription: "Une sélection de nos visualisations extérieures.",
+    interiorDescription: "Des espaces intérieurs imaginés et visualisés en 3D.",
+    competitionsDescription:
+      "Notre participation à des concours nationaux d'architecture en Algérie.",
+    animationsLabel: "04 / ANIMATIONS ARCHITECTURALES",
+    animationsTitle: "L'architecture en mouvement.",
+    animationsDescription:
+      "Découvrez nos projets à travers des animations et des visites architecturales.",
+    animationOne: "Animation architecturale 01",
+    animationTwo: "Animation architecturale 02",
+    contactLabel: "05 / VOTRE PROJET COMMENCE ICI",
     contactTitle1: "Créons ensemble",
     contactTitle2: "quelque chose d'exceptionnel.",
     contactText:
       "Vous avez un projet architectural ? Envoyez-nous vos plans et parlons de vos idées.",
     contactButton: "Nous contacter",
-    copyright: "© 2026 ARCHVIZ STUDIO. Tous droits réservés.",
+    copyright: "© 2026 ARCHI PURE. Tous droits réservés.",
     top: "Retour en haut",
   },
 
@@ -116,29 +115,27 @@ const translations = {
     selected: "03 / SELECTED PROJECTS",
     works: "Selected works.",
     portfolioIntro:
-      "A selection of architectural references and visualizations.",
-    categories: [
-      "ARCHITECTURE · EXTERIOR",
-      "INTERIOR · VISUALIZATION",
-      "ARCHITECTURE · RESIDENTIAL",
-    ],
-    projectNames: [
-      "Contemporary Residence",
-      "Modern Living",
-      "Minimalist Villa",
-    ],
-    locations: [
-      "Residential Architecture",
-      "Interior Design",
-      "Exterior Visualization",
-    ],
-    contactLabel: "04 / YOUR PROJECT STARTS HERE",
+      "Discover a selection of our architectural renders and design projects.",
+    exterior: "Exterior Architecture",
+    interior: "Interior Architecture",
+    competitions: "National Architecture Competitions in Algeria",
+    exteriorDescription: "A selection of our exterior visualizations.",
+    interiorDescription: "Interior spaces imagined and visualized in 3D.",
+    competitionsDescription:
+      "Our participation in national architecture competitions in Algeria.",
+    animationsLabel: "04 / ARCHITECTURAL ANIMATIONS",
+    animationsTitle: "Architecture in motion.",
+    animationsDescription:
+      "Discover our projects through architectural animations and walkthroughs.",
+    animationOne: "Architectural Animation 01",
+    animationTwo: "Architectural Animation 02",
+    contactLabel: "05 / YOUR PROJECT STARTS HERE",
     contactTitle1: "Let's create",
     contactTitle2: "something remarkable.",
     contactText:
       "Have an architectural project? Send us your plans and let's discuss your ideas.",
     contactButton: "Contact us",
-    copyright: "© 2026 ARCHVIZ STUDIO. All rights reserved.",
+    copyright: "© 2026 ARCHI PURE. All rights reserved.",
     top: "Back to top",
   },
 
@@ -183,40 +180,77 @@ const translations = {
     ],
     selected: "03 / مجموعة من مشاريعنا",
     works: "أعمال مختارة.",
-    portfolioIntro: "مجموعة من المشاريع والتصورات المعمارية.",
-    categories: [
-      "الهندسة المعمارية · خارجي",
-      "التصميم الداخلي · تصور ثلاثي الأبعاد",
-      "الهندسة المعمارية · سكني",
-    ],
-    projectNames: ["مسكن معاصر", "مساحة معيشة عصرية", "فيلا بتصميم بسيط"],
-    locations: ["عمارة سكنية", "تصميم داخلي", "تصور خارجي"],
-    contactLabel: "04 / مشروعك يبدأ من هنا",
+    portfolioIntro: "اكتشف مجموعة من التصورات والمشاريع المعمارية.",
+    exterior: "الهندسة المعمارية الخارجية",
+    interior: "الهندسة المعمارية الداخلية",
+    competitions: "المسابقات الوطنية للهندسة المعمارية في الجزائر",
+    exteriorDescription: "مجموعة من تصوراتنا المعمارية الخارجية.",
+    interiorDescription: "مساحات داخلية تم تصميمها وتصويرها ثلاثي الأبعاد.",
+    competitionsDescription:
+      "مشاركتنا في المسابقات الوطنية للهندسة المعمارية في الجزائر.",
+    animationsLabel: "04 / الرسوم المتحركة المعمارية",
+    animationsTitle: "الهندسة المعمارية في حركة.",
+    animationsDescription:
+      "اكتشف مشاريعنا من خلال الرسوم المتحركة والجولات المعمارية.",
+    animationOne: "الرسوم المعمارية المتحركة 01",
+    animationTwo: "الرسوم المعمارية المتحركة 02",
+    contactLabel: "05 / مشروعك يبدأ من هنا",
     contactTitle1: "لنصنع معاً",
     contactTitle2: "شيئاً استثنائياً.",
     contactText:
       "هل لديك مشروع معماري؟ أرسل لنا مخططاتك ودعنا نتحدث عن أفكارك.",
     contactButton: "تواصل معنا",
-    copyright: "© 2026 ARCHVIZ STUDIO. جميع الحقوق محفوظة.",
+    copyright: "© 2026 ARCHI PURE. جميع الحقوق محفوظة.",
     top: "العودة إلى الأعلى",
   },
 };
 
-const projects = [
+const exteriorImages = [
+  "2 (2).jpg",
+  "4 (3).png",
+  "4 (4).png",
+  "5.png",
+  "7.png",
+  "8.png",
+  "11.png",
+  "17.png",
+  "Enscape_2024-05-29-18-01-30.png",
+  "pers.png",
+  "Scene 5.png",
+];
+
+const interiorImages = [
+  "1 (2).jpg",
+  "Enscape_2024-05-29-18-06-39.png",
+  "Scene 1.png",
+  "Scene 2.png",
+  "Scene 3.png",
+  "Scene 4.png",
+  "Scene 5_inpainting07.png",
+  "Scene 10(2)_upscale01.png",
+];
+
+const competitionImages = [
+  "4.1.png",
+  "6.jpg",
+  "7 (2).jpg",
+  "7 (3).jpg",
+  "7 (4).jpg",
+  "7.jpg",
+  "14.jpg",
+  "15.jpg",
+];
+
+const animations = [
   {
-    number: "01",
-    image:
-      "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1400&q=85",
+    id: "01",
+    titleKey: "animationOne" as const,
+    videoId: "pH4M30XzvQs",
   },
   {
-    number: "02",
-    image:
-      "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1400&q=85",
-  },
-  {
-    number: "03",
-    image:
-      "https://images.unsplash.com/photo-1600566753086-00f18fb6b3ea?auto=format&fit=crop&w=1400&q=85",
+    id: "02",
+    titleKey: "animationTwo" as const,
+    videoId: "e-S2OV8nSkQ",
   },
 ];
 
@@ -309,6 +343,51 @@ export default function Home() {
     setIsAdmin(false);
     router.replace("/");
     router.refresh();
+  }
+
+  function renderProjectGroup(
+    title: string,
+    description: string,
+    images: string[],
+    folder: string,
+    numberPrefix: string
+  ) {
+    return (
+      <div className="portfolio-category">
+        <div className="section-heading">
+          <div>
+            <h3>{title}</h3>
+          </div>
+          <p>{description}</p>
+        </div>
+
+        <div className="project-grid">
+          {images.map((image, index) => (
+            <article
+              className="project-card"
+              key={`${folder}-${image}`}
+            >
+              <div
+                className="project-image"
+                style={{
+                  backgroundImage: `url("/projects/${folder}/${encodeURIComponent(
+                    image
+                  )}")`,
+                  backgroundSize: "cover",
+                  backgroundPosition: "center",
+                }}
+              >
+                <span className="project-index">
+                  {numberPrefix}
+                  {String(index + 1).padStart(2, "0")}
+                </span>
+                <span className="project-view">↗</span>
+              </div>
+            </article>
+          ))}
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -481,24 +560,82 @@ export default function Home() {
           <p>{t.portfolioIntro}</p>
         </div>
 
-        <div className="project-grid">
-          {projects.map((project, index) => (
-            <article className="project-card" key={project.number}>
+        {renderProjectGroup(
+          t.exterior,
+          t.exteriorDescription,
+          exteriorImages,
+          "exterior-renders",
+          "E"
+        )}
+
+        {renderProjectGroup(
+          t.interior,
+          t.interiorDescription,
+          interiorImages,
+          "interior-renders",
+          "I"
+        )}
+
+        {renderProjectGroup(
+          t.competitions,
+          t.competitionsDescription,
+          competitionImages,
+          "national-competitions",
+          "C"
+        )}
+      </section>
+
+      <section className="portfolio section" id="animations">
+        <div className="section-heading">
+          <div>
+            <p className="section-label">{t.animationsLabel}</p>
+            <h2>{t.animationsTitle}</h2>
+          </div>
+
+          <p>{t.animationsDescription}</p>
+        </div>
+
+        <div
+          className="animation-grid"
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 420px), 1fr))",
+            gap: "28px",
+          }}
+        >
+          {animations.map((animation) => (
+            <article
+              className="project-card"
+              key={animation.id}
+            >
               <div
-                className="project-image"
-                style={{ backgroundImage: `url("${project.image}")` }}
+                style={{
+                  width: "100%",
+                  aspectRatio: "16 / 9",
+                  overflow: "hidden",
+                  background: "#242521",
+                }}
               >
-                <span className="project-index">{project.number}</span>
-                <span className="project-view">↗</span>
+                <iframe
+                  src={`https://www.youtube-nocookie.com/embed/${animation.videoId}`}
+                  title={t[animation.titleKey]}
+                  width="100%"
+                  height="100%"
+                  style={{
+                    display: "block",
+                    border: 0,
+                  }}
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                  referrerPolicy="strict-origin-when-cross-origin"
+                  allowFullScreen
+                />
               </div>
 
               <div className="project-info">
                 <div>
-                  <p>{t.categories[index]}</p>
-                  <h3>{t.projectNames[index]}</h3>
+                  <p>ARCHITECTURAL ANIMATION · {animation.id}</p>
+                  <h3>{t[animation.titleKey]}</h3>
                 </div>
-
-                <span>{t.locations[index]}</span>
               </div>
             </article>
           ))}
