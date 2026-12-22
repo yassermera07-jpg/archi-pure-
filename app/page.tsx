@@ -27,6 +27,13 @@ const supabase = createClient(
 
 const LOGO_PATH = "/archi-pure-logo.jpg.png";
 
+const SERVICE_ROUTES = [
+  "3d_modelling",
+  "exterior_rendering",
+  "interior_rendering",
+  "animation",
+] as const;
+
 const translations = {
   fr: {
     home: "Accueil",
@@ -57,11 +64,17 @@ const translations = {
     create: "Ce que nous créons.",
     serviceIntro:
       "Des outils de conception aux rendus photoréalistes, chaque détail compte.",
-    serviceNames: ["Modélisation 3D", "Rendu extérieur", "Rendu intérieur"],
+    serviceNames: [
+      "Modélisation 3D",
+      "Rendu extérieur",
+      "Rendu intérieur",
+      "Animation architecturale",
+    ],
     serviceDescriptions: [
       "Transformation de plans architecturaux en modèles tridimensionnels détaillés.",
       "Visualisations réalistes de façades, villas, bâtiments et espaces extérieurs.",
       "Mise en scène des espaces intérieurs, matériaux, éclairages et ambiances.",
+      "Création de vidéos et de visites architecturales immersives pour donner vie à vos projets.",
     ],
     selected: "03 / SÉLECTION DE PROJETS",
     works: "Nos réalisations.",
@@ -127,11 +140,17 @@ const translations = {
     create: "What we create.",
     serviceIntro:
       "From design tools to photorealistic renders, every detail matters.",
-    serviceNames: ["3D Modeling", "Exterior Rendering", "Interior Rendering"],
+    serviceNames: [
+      "3D Modeling",
+      "Exterior Rendering",
+      "Interior Rendering",
+      "Architectural Animation",
+    ],
     serviceDescriptions: [
       "Transforming architectural plans into detailed three-dimensional models.",
       "Realistic visualizations of facades, villas, buildings and outdoor spaces.",
       "Creating interior spaces with carefully selected materials, lighting and atmosphere.",
+      "Creating immersive architectural animations and walkthrough videos to bring your projects to life.",
     ],
     selected: "03 / SELECTED PROJECTS",
     works: "Selected works.",
@@ -201,11 +220,13 @@ const translations = {
       "النمذجة ثلاثية الأبعاد",
       "التصيير الخارجي",
       "التصيير الداخلي",
+      "الرسوم المتحركة المعمارية",
     ],
     serviceDescriptions: [
       "تحويل المخططات المعمارية إلى نماذج ثلاثية الأبعاد دقيقة ومفصلة.",
       "تصورات واقعية للواجهات والفلل والمباني والمساحات الخارجية.",
       "تصميم وتصوير المساحات الداخلية مع إبراز المواد والإضاءة والأجواء.",
+      "إنشاء رسوم متحركة وجولات معمارية غامرة لإضفاء الحياة على مشاريعك.",
     ],
     selected: "03 / مجموعة من مشاريعنا",
     works: "أعمال مختارة.",
@@ -380,7 +401,6 @@ export default function Home() {
     };
   }, []);
 
-  // Rotate each category thumbnail every 10 seconds.
   useEffect(() => {
     const interval = window.setInterval(() => {
       setPreviewIndices((current) => ({
@@ -395,7 +415,6 @@ export default function Home() {
     return () => window.clearInterval(interval);
   }, []);
 
-  // Scroll to the selected gallery after opening a category.
   useEffect(() => {
     if (!activeCategory) return;
 
@@ -461,7 +480,6 @@ export default function Home() {
       ? selectedCategory.images[activeImageIndex]
       : null;
 
-  // All portfolio images now load from the permanently watermarked copies.
   function getImageUrl(folder: string, image: string) {
     return `/projects-watermarked/${folder}/${encodeURIComponent(image)}`;
   }
@@ -755,18 +773,23 @@ export default function Home() {
 
         <div className="service-grid">
           {t.serviceNames.map((name, index) => (
-            <article className="service-card" key={name}>
+            <Link
+              href={`/submit?service=${SERVICE_ROUTES[index]}`}
+              className="service-card"
+              key={name}
+              aria-label={`${name} — ${t.submit}`}
+            >
               <span className="service-number">0{index + 1}</span>
 
               <div className="service-icon">
-                {["⌂", "◫", "◇"][index]}
+                {["⌂", "◫", "◇", "▶"][index]}
               </div>
 
               <h3>{name}</h3>
               <p>{t.serviceDescriptions[index]}</p>
 
               <span className="service-arrow">↗</span>
-            </article>
+            </Link>
           ))}
         </div>
       </section>
@@ -983,6 +1006,44 @@ export default function Home() {
       </footer>
 
       <style jsx global>{`
+        /* SERVICE CARDS */
+
+        .service-card {
+          position: relative;
+          display: block;
+          text-decoration: none;
+          color: var(--dark);
+          cursor: pointer;
+          transition:
+            transform 0.4s ease,
+            border-color 0.4s ease,
+            background 0.4s ease;
+        }
+
+        .service-card:hover {
+          transform: translateY(-5px);
+        }
+
+        .service-card:focus-visible {
+          outline: 2px solid var(--gold);
+          outline-offset: 5px;
+        }
+
+        .service-card .service-arrow {
+          transition:
+            transform 0.4s ease,
+            color 0.4s ease;
+        }
+
+        .service-card:hover .service-arrow {
+          color: var(--gold);
+          transform: translate(4px, -4px);
+        }
+
+        .arabic-page .service-card:hover .service-arrow {
+          transform: translate(-4px, -4px);
+        }
+
         .portfolio-options {
           display: grid;
           grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1046,12 +1107,9 @@ export default function Home() {
           filter: brightness(0.82);
         }
 
-        /* Embedded watermark is already part of each portfolio image. */
         .image-watermark {
           display: none !important;
         }
-
-        /* MODERN HALF-COVER */
 
         .portfolio-half-cover {
           position: absolute;
@@ -1295,8 +1353,6 @@ export default function Home() {
           background: rgba(182, 155, 112, 0.45);
         }
 
-        /* CATEGORY GALLERY */
-
         .gallery-section {
           background: #ebe9e2;
           padding: 100px 10%;
@@ -1422,8 +1478,6 @@ export default function Home() {
           transform: translateY(0);
         }
 
-        /* VIDEO GALLERY */
-
         .gallery-video-grid {
           display: grid;
           grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1465,8 +1519,6 @@ export default function Home() {
           font-size: 18px;
           font-weight: 600;
         }
-
-        /* IMAGE LIGHTBOX - RENDERED THROUGH PORTAL */
 
         .image-lightbox {
           position: fixed;
@@ -1589,8 +1641,6 @@ export default function Home() {
           transform: scale(1.08);
         }
 
-        /* ANIMATIONS */
-
         @keyframes portfolioCardEnter {
           from {
             opacity: 0;
@@ -1649,8 +1699,6 @@ export default function Home() {
           }
         }
 
-        /* RTL */
-
         .arabic-page .portfolio-option {
           text-align: right;
         }
@@ -1708,8 +1756,6 @@ export default function Home() {
           margin-right: 5px;
         }
 
-        /* TABLETS */
-
         @media (max-width: 900px) {
           .portfolio-option-image {
             height: 290px;
@@ -1735,8 +1781,6 @@ export default function Home() {
             height: 250px;
           }
         }
-
-        /* MOBILE */
 
         @media (max-width: 650px) {
           .portfolio-options {
