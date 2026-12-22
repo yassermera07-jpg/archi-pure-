@@ -8,10 +8,23 @@ import { createClient } from "@supabase/supabase-js";
 type Language = "fr" | "en" | "ar";
 type Category = "plans" | "images";
 
+type Service =
+  | "3d_modelling"
+  | "interior_rendering"
+  | "exterior_rendering"
+  | "animation";
+
 type SelectedFile = {
   file: File;
   category: Category;
 };
+
+const SERVICES: Service[] = [
+  "3d_modelling",
+  "interior_rendering",
+  "exterior_rendering",
+  "animation",
+];
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -38,7 +51,15 @@ const content = {
     budget: "Budget estimatif (facultatif)",
     descriptionLabel: "Décrivez votre projet",
     descriptionPlaceholder: "Présentez votre projet, vos attentes, le style architectural souhaité...",
-    files: "03 / DOCUMENTS ET FICHIERS",
+    services: "03 / SERVICES SOUHAITÉS",
+    servicesHelp: "Sélectionnez au moins un service. Vous pouvez en choisir plusieurs.",
+    service3d: "Modélisation 3D",
+    interiorRendering: "Rendu intérieur",
+    exteriorRendering: "Rendu extérieur",
+    animation: "Animation architecturale",
+    allServices: "Tous les services",
+    servicesRequired: "Veuillez sélectionner au moins un service.",
+    files: "04 / DOCUMENTS ET FICHIERS",
     plans: "Plans architecturaux",
     plansHelp: "PDF, DWG, DXF — sélectionnez vos plans.",
     images: "Images de référence",
@@ -77,7 +98,15 @@ const content = {
     budget: "Estimated budget (optional)",
     descriptionLabel: "Describe your project",
     descriptionPlaceholder: "Tell us about your project, expectations and preferred architectural style...",
-    files: "03 / DOCUMENTS AND FILES",
+    services: "03 / REQUIRED SERVICES",
+    servicesHelp: "Select at least one service. You can choose multiple services.",
+    service3d: "3D Modelling",
+    interiorRendering: "Interior Rendering",
+    exteriorRendering: "Exterior Rendering",
+    animation: "Architectural Animation",
+    allServices: "All services",
+    servicesRequired: "Please select at least one service.",
+    files: "04 / DOCUMENTS AND FILES",
     plans: "Architectural plans",
     plansHelp: "PDF, DWG, DXF — select your plans.",
     images: "Reference images",
@@ -116,7 +145,15 @@ const content = {
     budget: "الميزانية التقديرية (اختياري)",
     descriptionLabel: "صف مشروعك",
     descriptionPlaceholder: "حدثنا عن مشروعك وتطلعاتك والطراز المعماري الذي تفضله...",
-    files: "03 / الوثائق والملفات",
+    services: "03 / الخدمات المطلوبة",
+    servicesHelp: "يرجى اختيار خدمة واحدة على الأقل. يمكنك اختيار عدة خدمات.",
+    service3d: "النمذجة ثلاثية الأبعاد",
+    interiorRendering: "الإظهار الداخلي",
+    exteriorRendering: "الإظهار الخارجي",
+    animation: "الرسوم المتحركة المعمارية",
+    allServices: "جميع الخدمات",
+    servicesRequired: "يرجى اختيار خدمة واحدة على الأقل.",
+    files: "04 / الوثائق والملفات",
     plans: "المخططات المعمارية",
     plansHelp: "PDF, DWG, DXF — اختر مخططاتك.",
     images: "الصور المرجعية",
@@ -223,9 +260,23 @@ export default function SubmitPage() {
   const [language, setLanguage] = useState<Language>("fr");
   const [plans, setPlans] = useState<File[]>([]);
   const [images, setImages] = useState<File[]>([]);
+  const [selectedServices, setSelectedServices] = useState<Service[]>([]);
   const [notice, setNotice] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isAuthorized, setIsAuthorized] = useState(false);
+
+  useEffect(() => {
+    // Automatically select the service requested from the homepage.
+    const params = new URLSearchParams(window.location.search);
+    const requestedService = params.get("service");
+
+    if (
+      requestedService &&
+      SERVICES.includes(requestedService as Service)
+    ) {
+      setSelectedServices([requestedService as Service]);
+    }
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -279,6 +330,24 @@ export default function SubmitPage() {
 
   const t = content[language];
   const rtl = language === "ar";
+
+  function toggleService(service: Service) {
+    setSelectedServices((previous) =>
+      previous.includes(service)
+        ? previous.filter((item) => item !== service)
+        : [...previous, service]
+    );
+
+    setNotice("");
+  }
+
+  function toggleAllServices() {
+    setSelectedServices((previous) =>
+      previous.length === SERVICES.length ? [] : [...SERVICES]
+    );
+
+    setNotice("");
+  }
 
   function addFiles(
     event: React.ChangeEvent<HTMLInputElement>,
@@ -348,6 +417,11 @@ export default function SubmitPage() {
 
     if (isSubmitting) return;
 
+    if (selectedServices.length === 0) {
+      setNotice(t.servicesRequired);
+      return;
+    }
+
     const form = event.currentTarget;
     const formData = new FormData(form);
 
@@ -392,7 +466,6 @@ export default function SubmitPage() {
         return;
       }
 
-      // Validate file contents before uploading.
       for (const item of allFiles) {
         const extension = getExtension(item.file.name);
 
@@ -408,7 +481,6 @@ export default function SubmitPage() {
         }
       }
 
-      // Upload directly to private Supabase Storage.
       const uploadedFiles: {
         path: string;
         category: Category;
@@ -469,7 +541,6 @@ export default function SubmitPage() {
         });
       }
 
-      // Send only text data and file paths through Vercel.
       setNotice(t.sending);
 
       const submissionData = {
@@ -481,6 +552,7 @@ export default function SubmitPage() {
         location: String(formData.get("location") || ""),
         budget: String(formData.get("budget") || ""),
         description: String(formData.get("description") || ""),
+        services: selectedServices,
         files: uploadedFiles,
       };
 
@@ -503,6 +575,7 @@ export default function SubmitPage() {
       form.reset();
       setPlans([]);
       setImages([]);
+      setSelectedServices([]);
     } catch (error) {
       console.error("Form submission error:", error);
 
@@ -627,6 +700,96 @@ export default function SubmitPage() {
               />
             </label>
           </div>
+        </section>
+
+        <section className="form-section">
+          <h2>{t.services} *</h2>
+
+          <p style={{ marginBottom: "20px", color: "var(--muted)" }}>
+            {t.servicesHelp}
+          </p>
+
+          <div
+            className="services-grid"
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+              gap: "14px",
+            }}
+          >
+            {SERVICES.map((service) => {
+              const labels: Record<Service, string> = {
+                "3d_modelling": t.service3d,
+                interior_rendering: t.interiorRendering,
+                exterior_rendering: t.exteriorRendering,
+                animation: t.animation,
+              };
+
+              const checked = selectedServices.includes(service);
+
+              return (
+                <label
+                  key={service}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "12px",
+                    padding: "18px",
+                    border: `1px solid ${
+                      checked ? "var(--gold)" : "var(--line)"
+                    }`,
+                    background: checked ? "rgba(182, 155, 112, 0.08)" : "transparent",
+                    cursor: "pointer",
+                    transition: "all 0.2s ease",
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    disabled={isSubmitting}
+                    onChange={() => toggleService(service)}
+                    style={{
+                      width: "18px",
+                      height: "18px",
+                      accentColor: "var(--gold)",
+                      cursor: "pointer",
+                      flexShrink: 0,
+                    }}
+                  />
+
+                  <span>{labels[service]}</span>
+                </label>
+              );
+            })}
+          </div>
+
+          <label
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "12px",
+              marginTop: "16px",
+              padding: "16px 18px",
+              border: "1px solid var(--line)",
+              cursor: "pointer",
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={selectedServices.length === SERVICES.length}
+              disabled={isSubmitting}
+              onChange={toggleAllServices}
+              style={{
+                width: "18px",
+                height: "18px",
+                accentColor: "var(--gold)",
+                cursor: "pointer",
+                flexShrink: 0,
+              }}
+            />
+
+            <strong>{t.allServices}</strong>
+          </label>
         </section>
 
         <section className="form-section">
