@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -16,7 +15,8 @@ const translations = {
     eyebrow: "VOTRE ESPACE PERSONNEL",
     title: "Donnez vie",
     title2: "à vos projets.",
-    description: "Créez votre compte pour suivre vos projets architecturaux et rester informé de chaque étape.",
+    description:
+      "Créez votre compte pour suivre vos projets architecturaux et rester informé de chaque étape.",
     name: "Nom complet",
     email: "Adresse e-mail",
     password: "Mot de passe",
@@ -26,9 +26,20 @@ const translations = {
     login: "Se connecter",
     back: "Retour à l'accueil",
     note: "Un espace dédié à vos projets architecturaux.",
-    success: "Compte créé ! Consultez votre boîte e-mail pour confirmer votre adresse.",
-    error: "Une erreur est survenue.",
+    success:
+      "Compte créé ! Consultez votre boîte e-mail pour confirmer votre adresse. Vous pourrez ensuite vous connecter.",
+    error: "Une erreur est survenue. Veuillez réessayer.",
     min: "Minimum 6 caractères",
+    benefitsTitle: "Votre espace client vous permet de :",
+    benefit1: "Soumettre vos projets architecturaux.",
+    benefit2: "Retrouver vos demandes au même endroit.",
+    benefit3: "Suivre les échanges et l'évolution de vos projets.",
+    show: "Afficher le mot de passe",
+    hide: "Masquer le mot de passe",
+    invalidEmail: "Veuillez saisir une adresse e-mail valide.",
+    shortPassword: "Le mot de passe doit contenir au moins 6 caractères.",
+    duplicate:
+      "Un compte existe déjà avec cette adresse e-mail. Essayez de vous connecter.",
   },
   en: {
     home: "Home",
@@ -38,7 +49,8 @@ const translations = {
     eyebrow: "YOUR PERSONAL SPACE",
     title: "Bring your vision",
     title2: "to life.",
-    description: "Create your account to follow your architectural projects and stay informed at every stage.",
+    description:
+      "Create your account to follow your architectural projects and stay informed at every stage.",
     name: "Full name",
     email: "Email address",
     password: "Password",
@@ -48,9 +60,20 @@ const translations = {
     login: "Log in",
     back: "Back to home",
     note: "A dedicated space for your architectural projects.",
-    success: "Account created! Check your inbox to confirm your email address.",
-    error: "Something went wrong.",
+    success:
+      "Account created! Check your inbox to confirm your email address. You can then log in.",
+    error: "Something went wrong. Please try again.",
     min: "At least 6 characters",
+    benefitsTitle: "Your client space allows you to:",
+    benefit1: "Submit your architectural projects.",
+    benefit2: "Keep your project requests in one place.",
+    benefit3: "Follow communications and project progress.",
+    show: "Show password",
+    hide: "Hide password",
+    invalidEmail: "Please enter a valid email address.",
+    shortPassword: "Your password must contain at least 6 characters.",
+    duplicate:
+      "An account already exists with this email address. Try logging in.",
   },
   ar: {
     home: "الرئيسية",
@@ -60,7 +83,8 @@ const translations = {
     eyebrow: "مساحتك الشخصية",
     title: "حوّل رؤيتك",
     title2: "إلى واقع.",
-    description: "أنشئ حسابك لمتابعة مشاريعك المعمارية والبقاء على اطلاع بكل مرحلة.",
+    description:
+      "أنشئ حسابك لمتابعة مشاريعك المعمارية والبقاء على اطلاع بكل مرحلة.",
     name: "الاسم الكامل",
     email: "البريد الإلكتروني",
     password: "كلمة المرور",
@@ -70,9 +94,19 @@ const translations = {
     login: "تسجيل الدخول",
     back: "العودة للرئيسية",
     note: "مساحة مخصصة لمشاريعك المعمارية.",
-    success: "تم إنشاء الحساب! تحقق من بريدك لتأكيد عنوانك الإلكتروني.",
-    error: "حدث خطأ ما.",
+    success:
+      "تم إنشاء الحساب! تحقق من بريدك لتأكيد عنوانك الإلكتروني، ثم يمكنك تسجيل الدخول.",
+    error: "حدث خطأ ما. يرجى المحاولة مرة أخرى.",
     min: "6 أحرف على الأقل",
+    benefitsTitle: "تتيح لك مساحة العميل:",
+    benefit1: "إرسال مشاريعك المعمارية.",
+    benefit2: "الاحتفاظ بطلبات مشاريعك في مكان واحد.",
+    benefit3: "متابعة التواصل وتطور مشاريعك.",
+    show: "إظهار كلمة المرور",
+    hide: "إخفاء كلمة المرور",
+    invalidEmail: "يرجى إدخال بريد إلكتروني صحيح.",
+    shortPassword: "يجب أن تتكون كلمة المرور من 6 أحرف على الأقل.",
+    duplicate: "يوجد حساب بهذا البريد الإلكتروني بالفعل. حاول تسجيل الدخول.",
   },
 };
 
@@ -84,9 +118,11 @@ export default function SignupPage() {
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   useEffect(() => {
     const saved = localStorage.getItem("archviz-language");
+
     if (saved === "fr" || saved === "en" || saved === "ar") {
       setLanguage(saved);
     }
@@ -97,9 +133,16 @@ export default function SignupPage() {
 
   async function handleSignup(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+
     setLoading(true);
     setMessage("");
     setSuccess(false);
+
+    if (password.length < 6) {
+      setMessage(t.shortPassword);
+      setLoading(false);
+      return;
+    }
 
     try {
       const supabase = createClient(
@@ -111,18 +154,33 @@ export default function SignupPage() {
         email: email.trim(),
         password,
         options: {
-          data: { full_name: name.trim() },
-          emailRedirectTo: `${window.location.origin}/login`,
+          data: {
+            full_name: name.trim(),
+          },
+          emailRedirectTo: `${window.location.origin}/login?next=%2Fsubmit`,
         },
       });
 
-      if (error) throw error;
+      if (error) {
+        const errorMessage = error.message.toLowerCase();
+
+        if (
+          errorMessage.includes("already registered") ||
+          errorMessage.includes("already exists") ||
+          errorMessage.includes("user already")
+        ) {
+          throw new Error(t.duplicate);
+        }
+
+        throw error;
+      }
 
       setSuccess(true);
       setMessage(t.success);
       setName("");
       setEmail("");
       setPassword("");
+      setShowPassword(false);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : t.error);
     } finally {
@@ -135,7 +193,9 @@ export default function SignupPage() {
       <header className="ap-signup-nav">
         <Link href="/" className="ap-signup-brand">
           <img src="/archi-pure-logo.jpg.png" alt="Archi Pure" />
-          <span><b>Archi</b> Pure</span>
+          <span>
+            <b>Archi</b> Pure
+          </span>
         </Link>
 
         <nav>
@@ -158,6 +218,7 @@ export default function SignupPage() {
             <option value="en">EN</option>
             <option value="ar">عربي</option>
           </select>
+
           <Link href="/submit" className="ap-signup-nav-button">
             {t.start} ↗
           </Link>
@@ -170,11 +231,20 @@ export default function SignupPage() {
             src="https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1800&q=90"
             alt="Contemporary architectural residence"
           />
+
           <div className="ap-signup-image-overlay" />
+
           <div className="ap-signup-image-text">
             <span>ARCHITECTURE · 3D · VISUALISATION</span>
-            <h1>{t.title}<br /><i>{t.title2}</i></h1>
+
+            <h1>
+              {t.title}
+              <br />
+              <i>{t.title2}</i>
+            </h1>
+
             <p>{t.note}</p>
+
             <div className="ap-signup-image-bottom">
               <span>ARCHI PURE</span>
               <span>01 — 03</span>
@@ -189,23 +259,37 @@ export default function SignupPage() {
             </span>
 
             <h2>{t.button}</h2>
+
             <p className="ap-signup-description">{t.description}</p>
+
+            <div className="ap-signup-benefits">
+              <p>{t.benefitsTitle}</p>
+
+              <ul>
+                <li>{t.benefit1}</li>
+                <li>{t.benefit2}</li>
+                <li>{t.benefit3}</li>
+              </ul>
+            </div>
 
             <form onSubmit={handleSignup}>
               <label>
                 {t.name}
+
                 <input
                   type="text"
                   placeholder={t.name}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   autoComplete="name"
+                  maxLength={100}
                   required
                 />
               </label>
 
               <label>
                 {t.email}
+
                 <input
                   type="email"
                   placeholder={t.email}
@@ -218,15 +302,28 @@ export default function SignupPage() {
 
               <label>
                 {t.password}
-                <input
-                  type="password"
-                  placeholder={t.min}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  minLength={6}
-                  autoComplete="new-password"
-                  required
-                />
+
+                <div className="ap-signup-password-field">
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    placeholder={t.min}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    minLength={6}
+                    autoComplete="new-password"
+                    required
+                  />
+
+                  <button
+                    type="button"
+                    className="ap-signup-password-toggle"
+                    onClick={() => setShowPassword((current) => !current)}
+                    aria-label={showPassword ? t.hide : t.show}
+                    title={showPassword ? t.hide : t.show}
+                  >
+                    {showPassword ? "◉" : "◎"}
+                  </button>
+                </div>
               </label>
 
               <button type="submit" disabled={loading}>
@@ -235,7 +332,13 @@ export default function SignupPage() {
               </button>
 
               {message && (
-                <div className={`ap-signup-message ${success ? "success" : "error"}`}>
+                <div
+                  className={`ap-signup-message ${
+                    success ? "success" : "error"
+                  }`}
+                  role="status"
+                  aria-live="polite"
+                >
                   {message}
                 </div>
               )}
@@ -257,308 +360,71 @@ export default function SignupPage() {
       </section>
 
       <style jsx global>{`
-        .ap-signup {
-          min-height: 100vh;
-          background: #f4f2ed;
-          color: #252520;
-          font-family: Arial, Helvetica, sans-serif;
+        .ap-signup-benefits {
+          margin: -12px 0 28px;
+          padding: 16px 18px;
+          background: #ebe9e2;
+          border-left: 2px solid #a47e55;
         }
 
-        .ap-signup * { box-sizing: border-box; }
-
-        .ap-signup-nav {
-          height: 86px;
-          padding: 0 6%;
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          border-bottom: 1px solid #dedbd3;
-          background: #f4f2ed;
-        }
-
-        .ap-signup-brand {
-          display: flex;
-          align-items: center;
-          gap: 10px;
-          color: #252520;
-          text-decoration: none;
-          font-size: 22px;
-          letter-spacing: -1px;
-        }
-
-        .ap-signup-brand img {
-          width: 39px;
-          height: 39px;
-          object-fit: contain;
-        }
-
-        .ap-signup-brand b { font-weight: 700; }
-
-        .ap-signup-nav nav {
-          display: flex;
-          gap: 34px;
-        }
-
-        .ap-signup-nav nav a,
-        .ap-signup-nav-right a {
-          color: #55534e;
-          font-size: 12px;
-          text-decoration: none;
-          transition: color .2s;
-        }
-
-        .ap-signup-nav nav a:hover { color: #a47e55; }
-
-        .ap-signup-nav-right {
-          display: flex;
-          align-items: center;
-          gap: 22px;
-        }
-
-        .ap-signup-nav-right select {
-          border: 0;
-          background: transparent;
-          color: #252520;
-          font-size: 12px;
-          cursor: pointer;
-        }
-
-        .ap-signup-nav-right .ap-signup-nav-button {
-          background: #292923;
-          color: white;
-          padding: 13px 18px;
-        }
-
-        .ap-signup-main {
-          display: grid;
-          grid-template-columns: 1.08fr .92fr;
-          min-height: calc(100vh - 86px);
-        }
-
-        .ap-signup-image {
-          position: relative;
-          min-height: 690px;
-          overflow: hidden;
-          background: #393832;
-        }
-
-        .ap-signup-image > img {
-          position: absolute;
-          width: 100%;
-          height: 100%;
-          object-fit: cover;
-          inset: 0;
-        }
-
-        .ap-signup-image-overlay {
-          position: absolute;
-          inset: 0;
-          background: linear-gradient(180deg, rgba(0,0,0,.12), rgba(0,0,0,.66));
-        }
-
-        .ap-signup-image-text {
-          position: absolute;
-          inset: auto 9% 8%;
-          color: white;
-        }
-
-        .ap-signup-image-text > span,
-        .ap-signup-eyebrow,
-        .ap-signup-image-bottom {
-          font-size: 10px;
-          letter-spacing: 2px;
-        }
-
-        .ap-signup-image-text h1 {
-          font-family: Georgia, serif;
-          font-size: clamp(46px, 5.4vw, 78px);
-          font-weight: 400;
-          line-height: 1.05;
-          letter-spacing: -2px;
-          margin: 25px 0 18px;
-        }
-
-        .ap-signup-image-text h1 i {
-          color: #d9c5aa;
-          font-weight: 400;
-        }
-
-        .ap-signup-image-text p {
-          max-width: 380px;
-          color: #e4e0d8;
-          font-size: 14px;
-          line-height: 1.8;
-        }
-
-        .ap-signup-image-bottom {
-          display: flex;
-          justify-content: space-between;
-          border-top: 1px solid rgba(255,255,255,.4);
-          padding-top: 20px;
-          margin-top: 50px;
-        }
-
-        .ap-signup-panel {
-          display: flex;
-          flex-direction: column;
-          justify-content: center;
-          align-items: center;
-          padding: 65px 9%;
-          position: relative;
-        }
-
-        .ap-signup-form-wrap {
-          width: 100%;
-          max-width: 420px;
-        }
-
-        .ap-signup-eyebrow {
-          display: flex;
-          align-items: center;
-          gap: 10px;
-          color: #82745f;
-        }
-
-        .ap-signup-eyebrow span {
-          width: 23px;
-          height: 1px;
-          background: #a47e55;
-        }
-
-        .ap-signup-form-wrap h2 {
-          font-family: Georgia, serif;
-          font-weight: 400;
-          font-size: 43px;
-          letter-spacing: -1.5px;
-          margin: 23px 0 12px;
-        }
-
-        .ap-signup-description {
-          font-size: 13px;
-          line-height: 1.8;
-          color: #77746d;
-          margin-bottom: 36px;
-        }
-
-        .ap-signup form label {
-          display: block;
-          color: #4b4943;
-          font-size: 11px;
-          letter-spacing: .5px;
-          margin-bottom: 21px;
-        }
-
-        .ap-signup form input {
-          display: block;
-          width: 100%;
-          height: 49px;
-          border: 1px solid #d9d5cc;
-          background: rgba(255,255,255,.5);
-          padding: 0 15px;
-          margin-top: 9px;
-          outline: none;
-          color: #292923;
-          font-size: 13px;
-          transition: border .2s, background .2s;
-        }
-
-        .ap-signup form input:focus {
-          border-color: #947653;
-          background: white;
-        }
-
-        .ap-signup form button {
-          width: 100%;
-          height: 53px;
-          margin-top: 8px;
-          padding: 0 19px;
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          border: 0;
-          background: #292923;
-          color: white;
-          cursor: pointer;
-          font-size: 12px;
-          transition: background .2s;
-        }
-
-        .ap-signup form button:hover { background: #8a7155; }
-        .ap-signup form button:disabled { opacity: .6; cursor: wait; }
-
-        .ap-signup form button span { font-size: 19px; }
-
-        .ap-signup-message {
-          padding: 13px;
-          margin-top: 17px;
-          font-size: 12px;
-          line-height: 1.6;
-        }
-
-        .ap-signup-message.success {
-          background: #e6eee4;
-          color: #31583b;
-        }
-
-        .ap-signup-message.error {
-          background: #f5e5e2;
-          color: #963e32;
-        }
-
-        .ap-signup-login {
-          margin-top: 28px;
-          color: #77746d;
-          font-size: 12px;
-        }
-
-        .ap-signup-login a,
-        .ap-signup-back {
+        .ap-signup-benefits p {
+          margin: 0 0 10px;
           color: #38372f;
+          font-size: 12px;
           font-weight: 600;
-          text-decoration: none;
         }
 
-        .ap-signup-back {
-          display: inline-block;
-          margin-top: 30px;
+        .ap-signup-benefits ul {
+          margin: 0;
+          padding-inline-start: 18px;
+          color: #77746d;
           font-size: 11px;
+          line-height: 1.9;
         }
 
-        .ap-signup-footer {
+        .ap-signup-password-field {
+          position: relative;
+          display: flex;
+          align-items: center;
+        }
+
+        .ap-signup-password-field input {
+          padding-inline-end: 48px !important;
+        }
+
+        .ap-signup .ap-signup-password-toggle {
           position: absolute;
-          bottom: 23px;
-          color: #99948a;
-          font-size: 9px;
-          letter-spacing: 1.5px;
+          inset-inline-end: 12px;
+          top: 50%;
+          transform: translateY(-50%);
+          width: 30px;
+          height: 30px;
+          margin: 0;
+          padding: 0;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          background: transparent;
+          color: #77746d;
+          font-size: 19px;
+          border: 0;
+          cursor: pointer;
         }
 
-        .ap-signup[dir="rtl"] .ap-signup-image-text h1,
-        .ap-signup[dir="rtl"] .ap-signup-form-wrap,
-        .ap-signup[dir="rtl"] .ap-signup form label {
-          text-align: right;
+        .ap-signup .ap-signup-password-toggle:hover {
+          background: transparent;
+          color: #a47e55;
         }
 
-        @media (max-width: 850px) {
-          .ap-signup-nav { padding: 0 5%; }
-          .ap-signup-nav nav { display: none; }
-          .ap-signup-main { grid-template-columns: 1fr; }
-          .ap-signup-image { min-height: 390px; }
-          .ap-signup-image-text { inset: auto 7% 8%; }
-          .ap-signup-image-text h1 { font-size: 52px; }
-          .ap-signup-image-bottom { margin-top: 25px; }
-          .ap-signup-panel { min-height: 650px; padding: 65px 8% 90px; }
-          .ap-signup-footer { bottom: 20px; }
+        .ap-signup[dir="rtl"] .ap-signup-benefits {
+          border-left: 0;
+          border-right: 2px solid #a47e55;
         }
 
         @media (max-width: 480px) {
-          .ap-signup-nav { height: 72px; }
-          .ap-signup-brand { font-size: 19px; }
-          .ap-signup-brand img { width: 32px; height: 32px; }
-          .ap-signup-nav-right { gap: 12px; }
-          .ap-signup-nav-right .ap-signup-nav-button { padding: 11px; font-size: 10px; }
-          .ap-signup-image { min-height: 340px; }
-          .ap-signup-image-text h1 { font-size: 43px; }
-          .ap-signup-form-wrap h2 { font-size: 36px; }
+          .ap-signup-benefits {
+            padding: 13px;
+          }
         }
       `}</style>
     </main>

@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -101,12 +101,22 @@ const translations = {
     image: "Image",
     of: "sur",
     videoLabel: "ANIMATION ARCHITECTURALE",
-    contactLabel: "05 / VOTRE PROJET COMMENCE ICI",
-    contactTitle1: "Créons ensemble",
-    contactTitle2: "quelque chose d'exceptionnel.",
+    contactLabel: "05 / CONTACTEZ-NOUS",
+    contactTitle1: "Parlons",
+    contactTitle2: "ensemble.",
     contactText:
-      "Vous avez un projet architectural ? Envoyez-nous vos plans et parlons de vos idées.",
-    contactButton: "Nous contacter",
+      "Une question, une idée ou envie d'en savoir plus sur Archi Pure ? Nous serions ravis d'échanger avec vous.",
+    emailLabel: "ÉCRIVEZ-NOUS",
+    instagramLabel: "SUIVEZ-NOUS SUR INSTAGRAM",
+    tiktokLabel: "DÉCOUVREZ-NOUS SUR TIKTOK",
+    contactName: "Votre nom",
+    contactEmail: "Votre adresse e-mail",
+    contactSubject: "Objet",
+    contactMessage: "Votre message",
+    contactSend: "Envoyer le message",
+    contactSending: "Envoi en cours...",
+    contactSuccess: "Votre message a été envoyé avec succès. Merci !",
+    contactError: "Une erreur est survenue. Veuillez réessayer.",
     copyright: "© 2026 ARCHI PURE. Tous droits réservés.",
     top: "Retour en haut",
   },
@@ -177,12 +187,22 @@ const translations = {
     image: "Image",
     of: "of",
     videoLabel: "ARCHITECTURAL ANIMATION",
-    contactLabel: "05 / YOUR PROJECT STARTS HERE",
-    contactTitle1: "Let's create",
-    contactTitle2: "something remarkable.",
+    contactLabel: "05 / GET IN TOUCH",
+    contactTitle1: "Let's talk",
+    contactTitle2: "together.",
     contactText:
-      "Have an architectural project? Send us your plans and let's discuss your ideas.",
-    contactButton: "Contact us",
+      "Have a question, an idea, or want to know more about Archi Pure? We'd be delighted to hear from you.",
+    emailLabel: "WRITE TO US",
+    instagramLabel: "FOLLOW US ON INSTAGRAM",
+    tiktokLabel: "FIND US ON TIKTOK",
+    contactName: "Your name",
+    contactEmail: "Your email address",
+    contactSubject: "Subject",
+    contactMessage: "Your message",
+    contactSend: "Send message",
+    contactSending: "Sending...",
+    contactSuccess: "Your message has been sent successfully. Thank you!",
+    contactError: "Something went wrong. Please try again.",
     copyright: "© 2026 ARCHI PURE. All rights reserved.",
     top: "Back to top",
   },
@@ -252,12 +272,22 @@ const translations = {
     image: "الصورة",
     of: "من",
     videoLabel: "رسوم متحركة معمارية",
-    contactLabel: "05 / مشروعك يبدأ من هنا",
-    contactTitle1: "لنصنع معاً",
-    contactTitle2: "شيئاً استثنائياً.",
+    contactLabel: "05 / تواصل معنا",
+    contactTitle1: "لنتحدث",
+    contactTitle2: "معاً.",
     contactText:
-      "هل لديك مشروع معماري؟ أرسل لنا مخططاتك ودعنا نتحدث عن أفكارك.",
-    contactButton: "تواصل معنا",
+      "هل لديك سؤال أو فكرة أو ترغب في معرفة المزيد عن Archi Pure؟ يسعدنا التواصل معك.",
+    emailLabel: "اكتب لنا",
+    instagramLabel: "تابعنا على إنستغرام",
+    tiktokLabel: "اكتشفنا على تيك توك",
+    contactName: "اسمك",
+    contactEmail: "بريدك الإلكتروني",
+    contactSubject: "الموضوع",
+    contactMessage: "رسالتك",
+    contactSend: "إرسال الرسالة",
+    contactSending: "جارٍ الإرسال...",
+    contactSuccess: "تم إرسال رسالتك بنجاح. شكراً لك!",
+    contactError: "حدث خطأ. يرجى المحاولة مرة أخرى.",
     copyright: "© 2026 ARCHI PURE. جميع الحقوق محفوظة.",
     top: "العودة إلى الأعلى",
   },
@@ -323,6 +353,20 @@ export default function Home() {
 
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [activeImageIndex, setActiveImageIndex] = useState<number | null>(null);
+
+  const [contactOpen, setContactOpen] = useState(false);
+  const [contactSubmitting, setContactSubmitting] = useState(false);
+  const [contactStatus, setContactStatus] = useState<
+    "success" | "error" | null
+  >(null);
+
+  const [contactForm, setContactForm] = useState({
+    name: "",
+    email: "",
+    subject: "",
+    message: "",
+    website: "",
+  });
 
   const [previewIndices, setPreviewIndices] = useState({
     exterior: 0,
@@ -513,6 +557,51 @@ export default function Home() {
     setActiveImageIndex(
       (activeImageIndex + 1) % selectedCategory.images.length
     );
+  }
+
+  function toggleContactForm() {
+    setContactOpen((current) => !current);
+    setContactStatus(null);
+  }
+
+  async function handleContactSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (contactSubmitting) return;
+
+    setContactSubmitting(true);
+    setContactStatus(null);
+
+    try {
+      const response = await fetch("/api/contact", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(contactForm),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.error || "Contact form submission failed");
+      }
+
+      setContactStatus("success");
+
+      setContactForm({
+        name: "",
+        email: "",
+        subject: "",
+        message: "",
+        website: "",
+      });
+    } catch (error) {
+      console.error("Contact form error:", error);
+      setContactStatus("error");
+    } finally {
+      setContactSubmitting(false);
+    }
   }
 
   useEffect(() => {
@@ -967,6 +1056,8 @@ export default function Home() {
 
       {portalReady && lightbox && createPortal(lightbox, document.body)}
 
+      {/* CONTACT SECTION */}
+
       <section className="contact section" id="contact">
         <p className="section-label">{t.contactLabel}</p>
 
@@ -978,12 +1069,252 @@ export default function Home() {
 
         <p>{t.contactText}</p>
 
-        <a
-          href="mailto:contact@archvizstudio.com?subject=New%20project"
-          className="primary-button"
-        >
-          {t.contactButton} ↗
-        </a>
+        <div className="contact-options">
+          <button
+            type="button"
+            className="contact-option contact-option-button"
+            onClick={toggleContactForm}
+            aria-expanded={contactOpen}
+            aria-controls="contact-message-form"
+          >
+            <span className="contact-option-number">01</span>
+
+            <div className="contact-option-content">
+              <span className="contact-option-label">
+                {t.emailLabel}
+              </span>
+
+              <h3>archipure07@gmail.com</h3>
+            </div>
+
+            <span
+              className={`contact-option-arrow${contactOpen ? " contact-arrow-open" : ""}`}
+            >
+              {contactOpen ? "−" : "↗"}
+            </span>
+          </button>
+
+          <a
+            href="https://www.instagram.com/archi_pure1/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="contact-option"
+            aria-label="Instagram @archi_pure1"
+          >
+            <span className="contact-option-number">02</span>
+
+            <span className="contact-platform-icon instagram-icon">
+              <svg
+                viewBox="0 0 24 24"
+                role="img"
+                aria-label="Instagram"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <rect
+                  x="3"
+                  y="3"
+                  width="18"
+                  height="18"
+                  rx="5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                />
+                <circle
+                  cx="12"
+                  cy="12"
+                  r="4"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                />
+                <circle cx="17.5" cy="6.8" r="1.1" fill="currentColor" />
+              </svg>
+            </span>
+
+            <div className="contact-option-content">
+              <span className="contact-option-label">
+                {t.instagramLabel}
+              </span>
+
+              <h3>@archi_pure1</h3>
+            </div>
+
+            <span className="contact-option-arrow">↗</span>
+          </a>
+
+          <a
+            href="https://www.tiktok.com/@archi_pure7"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="contact-option"
+            aria-label="TikTok @archi_pure7"
+          >
+            <span className="contact-option-number">03</span>
+
+            <span className="contact-platform-icon tiktok-icon">
+              <svg
+                viewBox="0 0 24 24"
+                role="img"
+                aria-label="TikTok"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="M19.6 8.1a7.2 7.2 0 0 1-4.3-1.4v8.1a6.2 6.2 0 1 1-5.4-6.1v3.2a3.1 3.1 0 1 0 2.2 3V2.5h3.2a4.4 4.4 0 0 0 4.3 4.1v1.5Z"
+                  fill="currentColor"
+                />
+              </svg>
+            </span>
+
+            <div className="contact-option-content">
+              <span className="contact-option-label">
+                {t.tiktokLabel}
+              </span>
+
+              <h3>@archi_pure7</h3>
+            </div>
+
+            <span className="contact-option-arrow">↗</span>
+          </a>
+        </div>
+
+        {contactOpen && (
+          <div
+            className="contact-form-wrap"
+            id="contact-message-form"
+          >
+            <form
+              className="contact-form"
+              onSubmit={handleContactSubmit}
+              dir={isArabic ? "rtl" : "ltr"}
+            >
+              <div className="contact-form-grid">
+                <div className="contact-form-field">
+                  <label htmlFor="contact-name">
+                    {t.contactName}
+                  </label>
+
+                  <input
+                    id="contact-name"
+                    type="text"
+                    name="name"
+                    value={contactForm.name}
+                    onChange={(event) =>
+                      setContactForm((current) => ({
+                        ...current,
+                        name: event.target.value,
+                      }))
+                    }
+                    maxLength={100}
+                    autoComplete="name"
+                    required
+                  />
+                </div>
+
+                <div className="contact-form-field">
+                  <label htmlFor="contact-email">
+                    {t.contactEmail}
+                  </label>
+
+                  <input
+                    id="contact-email"
+                    type="email"
+                    name="email"
+                    value={contactForm.email}
+                    onChange={(event) =>
+                      setContactForm((current) => ({
+                        ...current,
+                        email: event.target.value,
+                      }))
+                    }
+                    maxLength={254}
+                    autoComplete="email"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="contact-form-field">
+                <label htmlFor="contact-subject">
+                  {t.contactSubject}
+                </label>
+
+                <input
+                  id="contact-subject"
+                  type="text"
+                  name="subject"
+                  value={contactForm.subject}
+                  onChange={(event) =>
+                    setContactForm((current) => ({
+                      ...current,
+                      subject: event.target.value,
+                    }))
+                  }
+                  maxLength={150}
+                  required
+                />
+              </div>
+
+              <div className="contact-form-field">
+                <label htmlFor="contact-message">
+                  {t.contactMessage}
+                </label>
+
+                <textarea
+                  id="contact-message"
+                  name="message"
+                  value={contactForm.message}
+                  onChange={(event) =>
+                    setContactForm((current) => ({
+                      ...current,
+                      message: event.target.value,
+                    }))
+                  }
+                  rows={6}
+                  maxLength={5000}
+                  required
+                />
+              </div>
+
+              <input
+                className="contact-form-honeypot"
+                type="text"
+                name="website"
+                value={contactForm.website}
+                onChange={(event) =>
+                  setContactForm((current) => ({
+                    ...current,
+                    website: event.target.value,
+                  }))
+                }
+                tabIndex={-1}
+                autoComplete="off"
+                aria-hidden="true"
+              />
+
+              {contactStatus === "success" && (
+                <p className="contact-form-status success" role="status">
+                  {t.contactSuccess}
+                </p>
+              )}
+
+              {contactStatus === "error" && (
+                <p className="contact-form-status error" role="alert">
+                  {t.contactError}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                className="contact-form-submit"
+                disabled={contactSubmitting}
+              >
+                {contactSubmitting ? t.contactSending : t.contactSend}
+                {!contactSubmitting && <span> ↗</span>}
+              </button>
+            </form>
+          </div>
+        )}
       </section>
 
       <footer className="footer">
@@ -1756,6 +2087,283 @@ export default function Home() {
           margin-right: 5px;
         }
 
+        /* CONTACT SECTION */
+
+        .contact-options {
+          width: 100%;
+          max-width: 850px;
+          margin: 55px auto 0;
+          border-top: 1px solid var(--line);
+          text-align: left;
+        }
+
+        .contact-option {
+          display: flex;
+          align-items: center;
+          gap: 30px;
+          padding: 28px 5px;
+          border-bottom: 1px solid var(--line);
+          color: var(--dark);
+          text-decoration: none;
+          transition:
+            padding 0.4s ease,
+            background 0.4s ease;
+        }
+
+        .contact-option:hover {
+          padding-left: 16px;
+          padding-right: 16px;
+        }
+
+        .contact-option-number {
+          color: var(--gold);
+          font-size: 11px;
+          letter-spacing: 2px;
+        }
+
+        .contact-option-content {
+          flex: 1;
+          min-width: 0;
+        }
+
+        .contact-option-label {
+          display: block;
+          margin-bottom: 9px;
+          color: var(--muted);
+          font-size: 9px;
+          letter-spacing: 1.8px;
+        }
+
+        .contact-option-content h3 {
+          font-family: Manrope, sans-serif;
+          font-size: clamp(16px, 2vw, 22px);
+          font-weight: 500;
+          line-height: 1.5;
+          overflow-wrap: anywhere;
+        }
+
+        .contact-option-arrow {
+          color: var(--gold);
+          font-size: 23px;
+          transition: transform 0.4s ease;
+        }
+
+        .contact-option:hover .contact-option-arrow {
+          transform: translate(5px, -5px);
+        }
+
+        .contact-option:focus-visible {
+          outline: 2px solid var(--gold);
+          outline-offset: 5px;
+        }
+
+        /* CONTACT FORM */
+
+        .contact-option-button {
+          width: 100%;
+          font: inherit;
+          text-align: inherit;
+          background: transparent;
+          border-top: 0;
+          border-left: 0;
+          border-right: 0;
+          cursor: pointer;
+          appearance: none;
+          -webkit-appearance: none;
+        }
+
+        .contact-option-button:hover {
+          background: rgba(182, 155, 112, 0.045);
+        }
+
+        .contact-arrow-open {
+          transform: rotate(180deg);
+        }
+
+        .contact-form-wrap {
+          width: 100%;
+          max-width: 850px;
+          margin: 0 auto;
+          padding: 38px 5px 45px;
+          border-bottom: 1px solid var(--line);
+          animation: galleryEnter 0.5s ease both;
+        }
+
+        .contact-form {
+          width: 100%;
+        }
+
+        .contact-form-grid {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 22px;
+        }
+
+        .contact-form-field {
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+          margin-bottom: 22px;
+          min-width: 0;
+        }
+
+        .contact-form-field label {
+          color: var(--muted);
+          font-size: 10px;
+          letter-spacing: 1.2px;
+        }
+
+        .contact-form-field input,
+        .contact-form-field textarea {
+          width: 100%;
+          padding: 14px 0;
+          border: 0;
+          border-bottom: 1px solid var(--line);
+          border-radius: 0;
+          outline: none;
+          background: transparent;
+          color: var(--dark);
+          font-family: inherit;
+          font-size: 14px;
+          line-height: 1.7;
+          transition: border-color 0.3s ease;
+        }
+
+        .contact-form-field textarea {
+          min-height: 130px;
+          resize: vertical;
+        }
+
+        .contact-form-field input:focus,
+        .contact-form-field textarea:focus {
+          border-bottom-color: var(--gold);
+        }
+
+        .contact-form-field input::placeholder,
+        .contact-form-field textarea::placeholder {
+          color: var(--muted);
+          opacity: 0.7;
+        }
+
+        .contact-form-honeypot {
+          position: absolute !important;
+          left: -9999px !important;
+          width: 1px !important;
+          height: 1px !important;
+          opacity: 0 !important;
+          pointer-events: none !important;
+        }
+
+        .contact-form-submit {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 12px;
+          min-height: 50px;
+          padding: 14px 25px;
+          border: 1px solid var(--dark);
+          background: var(--dark);
+          color: white;
+          font-family: inherit;
+          font-size: 11px;
+          letter-spacing: 0.5px;
+          cursor: pointer;
+          transition:
+            background 0.35s ease,
+            border-color 0.35s ease,
+            color 0.35s ease,
+            transform 0.35s ease;
+        }
+
+        .contact-form-submit:hover:not(:disabled) {
+          background: var(--gold);
+          border-color: var(--gold);
+          color: white;
+          transform: translateY(-2px);
+        }
+
+        .contact-form-submit:disabled {
+          opacity: 0.6;
+          cursor: wait;
+        }
+
+        .contact-form-submit:focus-visible {
+          outline: 2px solid var(--gold);
+          outline-offset: 4px;
+        }
+
+        .contact-form-status {
+          margin: 0 0 22px;
+          padding: 14px 16px;
+          font-size: 12px;
+          line-height: 1.7;
+        }
+
+        .contact-form-status.success {
+          color: #386b45;
+          background: rgba(56, 107, 69, 0.08);
+          border-left: 2px solid #568c62;
+        }
+
+        .contact-form-status.error {
+          color: #a33d35;
+          background: rgba(163, 61, 53, 0.07);
+          border-left: 2px solid #a33d35;
+        }
+
+        /* PLATFORM LOGOS */
+
+        .contact-platform-icon {
+          width: 27px;
+          height: 27px;
+          flex: 0 0 27px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          color: var(--gold);
+          transition:
+            transform 0.4s ease,
+            color 0.4s ease;
+        }
+
+        .contact-platform-icon svg {
+          display: block;
+          width: 100%;
+          height: 100%;
+        }
+
+        .contact-option:hover .contact-platform-icon {
+          transform: scale(1.12);
+          color: var(--dark);
+        }
+
+        .arabic-page .contact-options {
+          text-align: right;
+        }
+
+        .arabic-page .contact-option {
+          text-align: right;
+        }
+
+        .arabic-page .contact-option:hover {
+          padding-left: 5px;
+          padding-right: 16px;
+        }
+
+        .arabic-page .contact-option:hover .contact-option-arrow {
+          transform: translate(-5px, -5px);
+        }
+
+        .arabic-page .contact-arrow-open {
+          transform: rotate(180deg);
+        }
+
+        .arabic-page .contact-form-status.success,
+        .arabic-page .contact-form-status.error {
+          border-left: 0;
+          border-right: 2px solid currentColor;
+        }
+
         @media (max-width: 900px) {
           .portfolio-option-image {
             height: 290px;
@@ -1900,6 +2508,53 @@ export default function Home() {
 
           .lightbox-caption {
             font-size: 9px;
+          }
+
+          /* CONTACT SECTION - MOBILE */
+
+          .contact-options {
+            margin-top: 38px;
+          }
+
+          .contact-option {
+            gap: 16px;
+            padding: 23px 2px;
+          }
+
+          .contact-option-number {
+            font-size: 10px;
+          }
+
+          .contact-option-content h3 {
+            font-size: 15px;
+          }
+
+          .contact-option-label {
+            font-size: 8px;
+            letter-spacing: 1px;
+          }
+
+          .contact-platform-icon {
+            width: 24px;
+            height: 24px;
+            flex-basis: 24px;
+          }
+
+          .contact-form-wrap {
+            padding: 30px 2px 35px;
+          }
+
+          .contact-form-grid {
+            grid-template-columns: 1fr;
+            gap: 0;
+          }
+
+          .contact-form-field {
+            margin-bottom: 20px;
+          }
+
+          .contact-form-submit {
+            width: 100%;
           }
         }
 

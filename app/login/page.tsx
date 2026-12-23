@@ -12,7 +12,8 @@ const translations = {
   fr: {
     eyebrow: "BIENVENUE CHEZ ARCHI PURE",
     title: "Heureux de vous revoir.",
-    description: "Connectez-vous pour retrouver vos projets et suivre leur évolution.",
+    description:
+      "Connectez-vous pour retrouver vos projets et suivre leur évolution.",
     email: "Adresse e-mail",
     password: "Mot de passe",
     button: "Se connecter",
@@ -24,15 +25,19 @@ const translations = {
     forgot: "Mot de passe oublié ?",
     sendReset: "Envoyer le lien de réinitialisation",
     sending: "Envoi en cours...",
-    resetSent: "Si cette adresse possède un compte, un lien de réinitialisation lui sera envoyé.",
+    resetSent:
+      "Si cette adresse possède un compte, un lien de réinitialisation lui sera envoyé.",
     show: "Afficher le mot de passe",
     hide: "Masquer le mot de passe",
     returnLogin: "Retour à la connexion",
+    invalidEmail: "Veuillez saisir une adresse e-mail valide.",
+    invalidCredentials: "Adresse e-mail ou mot de passe incorrect.",
   },
   en: {
     eyebrow: "WELCOME TO ARCHI PURE",
     title: "Welcome back.",
-    description: "Log in to access your projects and follow their progress.",
+    description:
+      "Log in to access your projects and follow their progress.",
     email: "Email address",
     password: "Password",
     button: "Log in",
@@ -44,15 +49,19 @@ const translations = {
     forgot: "Forgot your password?",
     sendReset: "Send reset link",
     sending: "Sending...",
-    resetSent: "If an account exists for this email, a password reset link will be sent.",
+    resetSent:
+      "If an account exists for this email, a password reset link will be sent.",
     show: "Show password",
     hide: "Hide password",
     returnLogin: "Back to login",
+    invalidEmail: "Please enter a valid email address.",
+    invalidCredentials: "Incorrect email address or password.",
   },
   ar: {
     eyebrow: "مرحباً بك في ARCHI PURE",
     title: "سعداء بعودتك.",
-    description: "سجل الدخول للوصول إلى مشاريعك ومتابعة تقدمها.",
+    description:
+      "سجل الدخول للوصول إلى مشاريعك ومتابعة تقدمها.",
     email: "البريد الإلكتروني",
     password: "كلمة المرور",
     button: "تسجيل الدخول",
@@ -64,10 +73,13 @@ const translations = {
     forgot: "هل نسيت كلمة المرور؟",
     sendReset: "إرسال رابط إعادة التعيين",
     sending: "جارٍ الإرسال...",
-    resetSent: "إذا كان هذا البريد مرتبطاً بحساب، فسيتم إرسال رابط إعادة تعيين كلمة المرور.",
+    resetSent:
+      "إذا كان هذا البريد مرتبطاً بحساب، فسيتم إرسال رابط إعادة تعيين كلمة المرور.",
     show: "إظهار كلمة المرور",
     hide: "إخفاء كلمة المرور",
     returnLogin: "العودة لتسجيل الدخول",
+    invalidEmail: "يرجى إدخال بريد إلكتروني صحيح.",
+    invalidCredentials: "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
   },
 };
 
@@ -96,6 +108,7 @@ export default function LoginPage() {
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+
     setLoading(true);
     setMessage("");
     setSuccess(false);
@@ -124,9 +137,31 @@ export default function LoginPage() {
           password,
         });
 
-        if (error) throw error;
+        if (error) {
+          const errorMessage = error.message.toLowerCase();
 
-        router.push("/");
+          if (
+            errorMessage.includes("invalid login credentials") ||
+            errorMessage.includes("invalid credentials")
+          ) {
+            throw new Error(t.invalidCredentials);
+          }
+
+          throw error;
+        }
+
+        const params = new URLSearchParams(window.location.search);
+        const requestedPath = params.get("next");
+
+        // Only allow safe internal paths.
+        const destination =
+          requestedPath &&
+          requestedPath.startsWith("/") &&
+          !requestedPath.startsWith("//")
+            ? requestedPath
+            : "/";
+
+        router.replace(destination);
         router.refresh();
       }
     } catch (error) {
@@ -141,16 +176,28 @@ export default function LoginPage() {
       <header className="ap-signup-nav">
         <Link href="/" className="ap-signup-brand">
           <img src="/archi-pure-logo.jpg.png" alt="Archi Pure" />
-          <span><b>Archi</b> Pure</span>
+          <span>
+            <b>Archi</b> Pure
+          </span>
         </Link>
 
         <nav>
           <Link href="/">
-            {language === "fr" ? "Accueil" : language === "ar" ? "الرئيسية" : "Home"}
+            {language === "fr"
+              ? "Accueil"
+              : language === "ar"
+                ? "الرئيسية"
+                : "Home"}
           </Link>
+
           <Link href="/#services">
-            {language === "fr" ? "Services" : language === "ar" ? "خدماتنا" : "Services"}
+            {language === "fr"
+              ? "Services"
+              : language === "ar"
+                ? "خدماتنا"
+                : "Services"}
           </Link>
+
           <Link href="/#portfolio">Portfolio</Link>
         </nav>
 
@@ -174,7 +221,8 @@ export default function LoginPage() {
               ? "Soumettre un projet"
               : language === "ar"
                 ? "أرسل مشروعك"
-                : "Submit a project"} ↗
+                : "Submit a project"}{" "}
+            ↗
           </Link>
         </div>
       </header>
@@ -185,11 +233,14 @@ export default function LoginPage() {
             src="https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1800&q=90"
             alt="Contemporary architecture"
           />
+
           <div className="ap-signup-image-overlay" />
 
           <div className="ap-signup-image-text">
             <span>ARCHITECTURE · 3D · VISUALISATION</span>
+
             <h1>{t.title}</h1>
+
             <p>{t.description}</p>
 
             <div className="ap-signup-image-bottom">
@@ -208,14 +259,13 @@ export default function LoginPage() {
             <h2>{forgotMode ? t.forgot : t.button}</h2>
 
             <p className="ap-signup-description">
-              {forgotMode
-                ? t.resetSent
-                : t.description}
+              {forgotMode ? t.resetSent : t.description}
             </p>
 
             <form onSubmit={handleSubmit}>
               <label>
                 {t.email}
+
                 <input
                   type="email"
                   placeholder={t.email}
@@ -243,7 +293,9 @@ export default function LoginPage() {
                     <button
                       type="button"
                       className="ap-password-toggle"
-                      onClick={() => setShowPassword(!showPassword)}
+                      onClick={() =>
+                        setShowPassword((current) => !current)
+                      }
                       aria-label={showPassword ? t.hide : t.show}
                       title={showPassword ? t.hide : t.show}
                     >
@@ -270,14 +322,23 @@ export default function LoginPage() {
 
               <button type="submit" disabled={loading}>
                 {loading
-                  ? forgotMode ? t.sending : t.loading
-                  : forgotMode ? t.sendReset : t.button}
+                  ? forgotMode
+                    ? t.sending
+                    : t.loading
+                  : forgotMode
+                    ? t.sendReset
+                    : t.button}
+
                 <span>↗</span>
               </button>
 
               {message && (
                 <div
-                  className={`ap-signup-message ${success ? "success" : "error"}`}
+                  className={`ap-signup-message ${
+                    success ? "success" : "error"
+                  }`}
+                  role="status"
+                  aria-live="polite"
                 >
                   {message}
                 </div>

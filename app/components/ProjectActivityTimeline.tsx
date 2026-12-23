@@ -13,6 +13,15 @@ type Activity = {
   created_at: string;
 };
 
+type ProjectStatus =
+  | "new"
+  | "approved"
+  | "in_progress"
+  | "design_review"
+  | "revisions"
+  | "completed"
+  | "delivered";
+
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
@@ -20,29 +29,40 @@ const supabase = createClient(
 
 const translations = {
   fr: {
-    title: "HISTORIQUE DU PROJET",
+    title: "SUIVI DU PROJET",
+    currentStatus: "STATUT ACTUEL",
+    progress: "AVANCEMENT DU PROJET",
     loading: "Chargement de l'historique...",
     error: "Impossible de charger l'historique du projet.",
     empty: "Aucune activité enregistrée pour le moment.",
     submitted: "Projet soumis",
     approved: "Projet approuvé",
-    in_progress: "Début du travail",
-    design_review: "Design prêt pour validation",
+    in_progress: "Travail en cours",
+    design_review: "Validation du design",
     revisions: "Modifications demandées",
     completed: "Projet terminé",
     delivered: "Fichiers finaux livrés",
     statusChanged: "Statut mis à jour",
     fileUploaded: "Fichier livré",
     unknown: "Mise à jour du projet",
+    activityTitle: "HISTORIQUE DU PROJET",
+    submittedShort: "Soumis",
+    approvedShort: "Approuvé",
+    workShort: "En cours",
+    reviewShort: "Validation",
+    completedShort: "Terminé",
+    deliveredShort: "Livré",
   },
   en: {
-    title: "PROJECT ACTIVITY",
+    title: "PROJECT TRACKING",
+    currentStatus: "CURRENT STATUS",
+    progress: "PROJECT PROGRESS",
     loading: "Loading project activity...",
     error: "Unable to load project activity.",
     empty: "No activity has been recorded yet.",
     submitted: "Project submitted",
     approved: "Project approved",
-    in_progress: "Work started",
+    in_progress: "Work in progress",
     design_review: "Design ready for review",
     revisions: "Revisions requested",
     completed: "Project completed",
@@ -50,15 +70,24 @@ const translations = {
     statusChanged: "Project status updated",
     fileUploaded: "Deliverable uploaded",
     unknown: "Project update",
+    activityTitle: "PROJECT HISTORY",
+    submittedShort: "Submitted",
+    approvedShort: "Approved",
+    workShort: "In progress",
+    reviewShort: "Review",
+    completedShort: "Completed",
+    deliveredShort: "Delivered",
   },
   ar: {
-    title: "سجل نشاط المشروع",
+    title: "متابعة المشروع",
+    currentStatus: "الحالة الحالية",
+    progress: "تقدم المشروع",
     loading: "جارٍ تحميل سجل المشروع...",
     error: "تعذر تحميل سجل نشاط المشروع.",
     empty: "لا توجد أنشطة مسجلة حتى الآن.",
     submitted: "تم إرسال المشروع",
     approved: "تمت الموافقة على المشروع",
-    in_progress: "بدأ العمل على المشروع",
+    in_progress: "العمل جارٍ على المشروع",
     design_review: "التصميم جاهز للمراجعة",
     revisions: "طُلبت تعديلات",
     completed: "اكتمل المشروع",
@@ -66,10 +95,20 @@ const translations = {
     statusChanged: "تم تحديث حالة المشروع",
     fileUploaded: "تم رفع ملف التسليم",
     unknown: "تحديث المشروع",
+    activityTitle: "سجل المشروع",
+    submittedShort: "تم الإرسال",
+    approvedShort: "تمت الموافقة",
+    workShort: "قيد التنفيذ",
+    reviewShort: "المراجعة",
+    completedShort: "مكتمل",
+    deliveredShort: "تم التسليم",
   },
 };
 
-const statusEventLabels: Record<string, keyof typeof translations.en> = {
+const statusEventLabels: Record<
+  string,
+  keyof typeof translations.en
+> = {
   new: "submitted",
   approved: "approved",
   in_progress: "in_progress",
@@ -78,6 +117,15 @@ const statusEventLabels: Record<string, keyof typeof translations.en> = {
   completed: "completed",
   delivered: "delivered",
 };
+
+const progressStages: ProjectStatus[] = [
+  "new",
+  "approved",
+  "in_progress",
+  "design_review",
+  "completed",
+  "delivered",
+];
 
 export default function ProjectActivityTimeline({
   projectId,
@@ -155,10 +203,8 @@ export default function ProjectActivityTimeline({
       }
     }
 
-    // Initial activity loading.
     loadActivity(true);
 
-    // Listen for new activity records in realtime.
     const channel = supabase
       .channel(`project-activity-${projectId}`)
       .on(
@@ -175,7 +221,6 @@ export default function ProjectActivityTimeline({
       )
       .subscribe();
 
-    // Fallback refresh in case realtime is temporarily unavailable.
     const interval = window.setInterval(() => {
       loadActivity();
     }, 5000);
@@ -212,6 +257,69 @@ export default function ProjectActivityTimeline({
     return t.unknown;
   }
 
+  function getCurrentStatus(): ProjectStatus {
+    const relevantActivities = activities
+      .filter(
+        (activity) =>
+          activity.event_type === "project_submitted" ||
+          activity.event_type === "status_changed"
+      )
+      .sort(
+        (a, b) =>
+          new Date(b.created_at).getTime() -
+          new Date(a.created_at).getTime()
+      );
+
+    const latestActivity = relevantActivities[0];
+
+    if (!latestActivity) return "new";
+
+    if (latestActivity.event_type === "project_submitted") {
+      return "new";
+    }
+
+    const newStatus = latestActivity.details?.newStatus;
+
+    if (typeof newStatus === "string") {
+      const normalized = newStatus.toLowerCase();
+
+      if (normalized in statusEventLabels) {
+        return normalized as ProjectStatus;
+      }
+    }
+
+    return "new";
+  }
+
+  function getStageIndex(status: ProjectStatus) {
+    if (status === "revisions") {
+      return progressStages.indexOf("design_review");
+    }
+
+    return progressStages.indexOf(status);
+  }
+
+  function getStatusLabel(status: ProjectStatus) {
+    const labelKey = statusEventLabels[status];
+    return t[labelKey];
+  }
+
+  function getStageLabel(status: ProjectStatus) {
+    const labels: Record<
+      string,
+      keyof typeof translations.en
+    > = {
+      new: "submittedShort",
+      approved: "approvedShort",
+      in_progress: "workShort",
+      design_review: "reviewShort",
+      completed: "completedShort",
+      delivered: "deliveredShort",
+    };
+
+    return t[labels[status]];
+  }
+
   function formatDate(date: string) {
     const locale =
       language === "fr"
@@ -229,53 +337,140 @@ export default function ProjectActivityTimeline({
     });
   }
 
+  const currentStatus = getCurrentStatus();
+  const currentStageIndex = getStageIndex(currentStatus);
+  const progressPercentage =
+    currentStageIndex >= 0
+      ? Math.round(
+          (currentStageIndex / (progressStages.length - 1)) * 100
+        )
+      : 0;
+
   return (
     <section
       className={`project-activity ${isArabic ? "activity-arabic" : ""}`}
       dir={isArabic ? "rtl" : "ltr"}
       lang={language}
     >
-      <div className="activity-heading">
-        <span className="activity-heading-icon">◷</span>
-        <h4>{t.title}</h4>
-      </div>
-
       {loading ? (
         <p className="activity-message">{t.loading}</p>
       ) : error ? (
         <p className="activity-message activity-error">{t.error}</p>
-      ) : activities.length === 0 ? (
-        <p className="activity-message">{t.empty}</p>
       ) : (
-        <div className="activity-list">
-          {activities.map((activity) => {
-            const details = activity.details || {};
-            const fileName =
-              typeof details.fileName === "string"
-                ? details.fileName
-                : "";
+        <>
+          <div className="activity-heading">
+            <span className="activity-heading-icon">◷</span>
+            <h4>{t.title}</h4>
+          </div>
 
-            return (
-              <div className="activity-item" key={activity.id}>
-                <span className="activity-dot" />
+          {activities.length > 0 && (
+            <>
+              <div className="current-status">
+                <div className="current-status-top">
+                  <span className="current-status-label">
+                    {t.currentStatus}
+                  </span>
 
-                <div className="activity-content">
-                  <p className="activity-title">
-                    {getEventTitle(activity)}
-                  </p>
-
-                  {fileName && (
-                    <p className="activity-file">{fileName}</p>
-                  )}
-
-                  <time dateTime={activity.created_at}>
-                    {formatDate(activity.created_at)}
-                  </time>
+                  <span className="current-status-indicator">
+                    <span className="status-live-dot" />
+                    {getStatusLabel(currentStatus)}
+                  </span>
                 </div>
+
+                <div className="progress-heading">
+                  <span>{t.progress}</span>
+                  <span className="progress-percentage">
+                    {progressPercentage}%
+                  </span>
+                </div>
+
+                <div
+                  className="progress-track"
+                  role="progressbar"
+                  aria-label={t.progress}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={progressPercentage}
+                >
+                  <div
+                    className="progress-fill"
+                    style={{
+                      width: `${progressPercentage}%`,
+                    }}
+                  />
+                </div>
+
+                <div className="progress-stages">
+                  {progressStages.map((stage, index) => {
+                    const isComplete = index <= currentStageIndex;
+                    const isCurrent = index === currentStageIndex;
+
+                    return (
+                      <div
+                        className={`progress-stage ${
+                          isComplete ? "stage-complete" : ""
+                        } ${isCurrent ? "stage-current" : ""}`}
+                        key={stage}
+                      >
+                        <span className="stage-marker">
+                          {isComplete ? "✓" : ""}
+                        </span>
+
+                        <span className="stage-label">
+                          {getStageLabel(stage)}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {currentStatus === "revisions" && (
+                  <p className="revision-notice">
+                    {t.revisions}
+                  </p>
+                )}
               </div>
-            );
-          })}
-        </div>
+
+              <div className="activity-history-heading">
+                <h4>{t.activityTitle}</h4>
+              </div>
+
+              <div className="activity-list">
+                {activities.map((activity) => {
+                  const details = activity.details || {};
+                  const fileName =
+                    typeof details.fileName === "string"
+                      ? details.fileName
+                      : "";
+
+                  return (
+                    <div className="activity-item" key={activity.id}>
+                      <span className="activity-dot" />
+
+                      <div className="activity-content">
+                        <p className="activity-title">
+                          {getEventTitle(activity)}
+                        </p>
+
+                        {fileName && (
+                          <p className="activity-file">{fileName}</p>
+                        )}
+
+                        <time dateTime={activity.created_at}>
+                          {formatDate(activity.created_at)}
+                        </time>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          )}
+
+          {activities.length === 0 && (
+            <p className="activity-message">{t.empty}</p>
+          )}
+        </>
       )}
 
       <style jsx>{`
@@ -299,11 +494,144 @@ export default function ProjectActivityTimeline({
           font-size: 20px;
         }
 
-        .activity-heading h4 {
+        .activity-heading h4,
+        .activity-history-heading h4 {
           color: #b69b70;
           font-size: 10px;
           font-weight: 600;
           letter-spacing: 1.5px;
+        }
+
+        .current-status {
+          padding: 19px;
+          margin-bottom: 25px;
+          background: #f5f4f0;
+          border: 1px solid #dedbd3;
+        }
+
+        .current-status-top {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          flex-wrap: wrap;
+          gap: 12px;
+          margin-bottom: 23px;
+        }
+
+        .current-status-label,
+        .progress-heading {
+          color: #77766f;
+          font-size: 10px;
+          font-weight: 600;
+          letter-spacing: 1px;
+        }
+
+        .current-status-indicator {
+          display: inline-flex;
+          align-items: center;
+          gap: 8px;
+          color: #242521;
+          font-size: 12px;
+          font-weight: 600;
+        }
+
+        .status-live-dot {
+          width: 8px;
+          height: 8px;
+          flex-shrink: 0;
+          border-radius: 50%;
+          background: #b69b70;
+        }
+
+        .progress-heading {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          margin-bottom: 10px;
+        }
+
+        .progress-percentage {
+          color: #b69b70;
+          font-size: 12px;
+          font-weight: 600;
+        }
+
+        .progress-track {
+          width: 100%;
+          height: 5px;
+          overflow: hidden;
+          background: #dedbd3;
+        }
+
+        .progress-fill {
+          height: 100%;
+          background: #b69b70;
+          transition: width 0.35s ease;
+        }
+
+        .progress-stages {
+          display: flex;
+          justify-content: space-between;
+          gap: 5px;
+          margin-top: 17px;
+        }
+
+        .progress-stage {
+          display: flex;
+          flex: 1;
+          flex-direction: column;
+          align-items: center;
+          gap: 8px;
+          min-width: 0;
+          text-align: center;
+        }
+
+        .stage-marker {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          width: 20px;
+          height: 20px;
+          border: 1px solid #c9c6be;
+          border-radius: 50%;
+          background: #fff;
+          color: #fff;
+          font-size: 10px;
+          font-weight: 600;
+        }
+
+        .stage-complete .stage-marker {
+          border-color: #b69b70;
+          background: #b69b70;
+        }
+
+        .stage-current .stage-marker {
+          outline: 3px solid rgba(182, 155, 112, 0.2);
+        }
+
+        .stage-label {
+          color: #77766f;
+          font-size: 9px;
+          line-height: 1.5;
+          overflow-wrap: anywhere;
+        }
+
+        .stage-complete .stage-label {
+          color: #242521;
+          font-weight: 600;
+        }
+
+        .revision-notice {
+          margin-top: 18px;
+          padding-top: 12px;
+          border-top: 1px solid #dedbd3;
+          color: #77766f;
+          font-size: 11px;
+          line-height: 1.6;
+        }
+
+        .activity-history-heading {
+          margin-bottom: 18px;
         }
 
         .activity-list {
@@ -391,6 +719,23 @@ export default function ProjectActivityTimeline({
         }
 
         @media (max-width: 650px) {
+          .current-status {
+            padding: 15px;
+          }
+
+          .progress-stages {
+            gap: 2px;
+          }
+
+          .stage-label {
+            font-size: 8px;
+          }
+
+          .stage-marker {
+            width: 18px;
+            height: 18px;
+          }
+
           .activity-content time {
             font-size: 10px;
           }

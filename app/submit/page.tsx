@@ -70,6 +70,7 @@ const content = {
     uploading: "Téléversement des fichiers...",
     required: "Les champs marqués d'un * sont obligatoires.",
     success: "Votre demande a été envoyée avec succès. Merci !",
+    viewProject: "Voir mon projet",
     error: "Une erreur est survenue. Veuillez réessayer.",
     fileLimit: "Chaque fichier doit faire moins de 20 Mo.",
     invalid: "Certains fichiers dépassent la limite de 20 Mo.",
@@ -117,6 +118,7 @@ const content = {
     uploading: "Uploading files...",
     required: "Fields marked with * are required.",
     success: "Your request has been submitted successfully. Thank you!",
+    viewProject: "View My Project",
     error: "Something went wrong. Please try again.",
     fileLimit: "Each file must be smaller than 20 MB.",
     invalid: "Some files exceed the 20 MB limit.",
@@ -164,6 +166,7 @@ const content = {
     uploading: "جارٍ رفع الملفات...",
     required: "الحقول التي تحمل علامة * إجبارية.",
     success: "تم إرسال طلبك بنجاح. شكراً لك!",
+    viewProject: "عرض مشروعي",
     error: "حدث خطأ. يرجى المحاولة مرة أخرى.",
     fileLimit: "يجب أن يكون حجم كل ملف أقل من 20 ميغابايت.",
     invalid: "بعض الملفات تتجاوز الحد المسموح به وهو 20 ميغابايت.",
@@ -264,6 +267,11 @@ export default function SubmitPage() {
   const [notice, setNotice] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isAuthorized, setIsAuthorized] = useState(false);
+
+  // Stores the ID returned by the API after successful submission.
+  const [submittedProjectId, setSubmittedProjectId] = useState<string | null>(
+    null
+  );
 
   useEffect(() => {
     // Automatically select the service requested from the homepage.
@@ -452,6 +460,7 @@ export default function SubmitPage() {
 
     setIsSubmitting(true);
     setNotice("");
+    setSubmittedProjectId(null);
 
     try {
       const {
@@ -571,7 +580,17 @@ export default function SubmitPage() {
         throw new Error(result.error || t.error);
       }
 
+      // The API returns the ID of the newly created project.
+      if (
+        typeof result.submissionId !== "string" ||
+        !result.submissionId
+      ) {
+        throw new Error(t.error);
+      }
+
+      setSubmittedProjectId(result.submissionId);
       setNotice(t.success);
+
       form.reset();
       setPlans([]);
       setImages([]);
@@ -587,6 +606,15 @@ export default function SubmitPage() {
     } finally {
       setIsSubmitting(false);
     }
+  }
+
+  // Opens the exact project just submitted by this client.
+  function handleViewProject() {
+    if (!submittedProjectId) return;
+
+    router.push(
+      `/dashboard?openProject=${encodeURIComponent(submittedProjectId)}`
+    );
   }
 
   if (!isAuthorized) {
@@ -883,6 +911,18 @@ export default function SubmitPage() {
           <p className="form-notice" role="status">
             {notice}
           </p>
+        )}
+
+        {/* Show this button only after the API confirms a successful submission. */}
+        {submittedProjectId && (
+          <button
+            type="button"
+            className="form-submit"
+            onClick={handleViewProject}
+            style={{ marginTop: "16px" }}
+          >
+            {t.viewProject} ↗
+          </button>
         )}
 
         <p className="form-privacy">{t.privacy}</p>

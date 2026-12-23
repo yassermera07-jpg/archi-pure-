@@ -10,11 +10,18 @@ import ProjectActivityTimeline from "../components/ProjectActivityTimeline";
 
 type Language = "fr" | "en" | "ar";
 
+type Service =
+  | "3d_modelling"
+  | "interior_rendering"
+  | "exterior_rendering"
+  | "animation";
+
 type ProjectDetails = {
   projectType?: string;
   location?: string;
   budget?: string;
   description?: string;
+  services?: Service[];
 };
 
 type Project = {
@@ -56,6 +63,11 @@ const translations = {
     submitted: "Date de soumission",
     status: "Statut",
     details: "Description",
+    services: "SERVICES DEMANDÉS",
+    service3d: "Modélisation 3D",
+    serviceInterior: "Rendu intérieur",
+    serviceExterior: "Rendu extérieur",
+    serviceAnimation: "Animation architecturale",
     account: "MON COMPTE",
     logout: "Déconnexion",
     loading: "Chargement de votre espace...",
@@ -103,6 +115,11 @@ const translations = {
     submitted: "Submission date",
     status: "Status",
     details: "Description",
+    services: "REQUESTED SERVICES",
+    service3d: "3D Modelling",
+    serviceInterior: "Interior Rendering",
+    serviceExterior: "Exterior Rendering",
+    serviceAnimation: "Architectural Animation",
     account: "MY ACCOUNT",
     logout: "Log out",
     loading: "Loading your workspace...",
@@ -149,6 +166,11 @@ const translations = {
     submitted: "تاريخ الإرسال",
     status: "الحالة",
     details: "الوصف",
+    services: "الخدمات المطلوبة",
+    service3d: "النمذجة ثلاثية الأبعاد",
+    serviceInterior: "التصميم الداخلي الواقعي",
+    serviceExterior: "التصميم الخارجي الواقعي",
+    serviceAnimation: "الرسوم المتحركة المعمارية",
     account: "حسابي",
     logout: "تسجيل الخروج",
     loading: "جارٍ تحميل مساحتك...",
@@ -492,6 +514,21 @@ export default function Dashboard() {
     return fileName.replace(/^[a-f0-9-]{36}-/i, "");
   }
 
+  function getServiceLabel(service: Service) {
+    switch (service) {
+      case "3d_modelling":
+        return t.service3d;
+      case "interior_rendering":
+        return t.serviceInterior;
+      case "exterior_rendering":
+        return t.serviceExterior;
+      case "animation":
+        return t.serviceAnimation;
+      default:
+        return service;
+    }
+  }
+
   function getStatusLabel(status: string | null) {
     switch ((status || "").toLowerCase()) {
       case "new":
@@ -712,6 +749,10 @@ export default function Dashboard() {
                   ? project.deliverable_paths
                   : [];
 
+                const requestedServices = Array.isArray(details.services)
+                  ? details.services
+                  : [];
+
                 return (
                   <article
                     id={`client-project-${project.id}`}
@@ -769,6 +810,25 @@ export default function Dashboard() {
                           <div>
                             <p>{t.budget}</p>
                             <span>{details.budget}</span>
+                          </div>
+                        </div>
+                      )}
+
+                      {requestedServices.length > 0 && (
+                        <div className="project-detail project-services-detail">
+                          <span className="detail-icon">✧</span>
+                          <div>
+                            <p>{t.services}</p>
+                            <div className="project-services-list">
+                              {requestedServices.map((service, serviceIndex) => (
+                                <span
+                                  className="project-service-tag"
+                                  key={`${project.id}-${service}-${serviceIndex}`}
+                                >
+                                  {getServiceLabel(service)}
+                                </span>
+                              ))}
+                            </div>
                           </div>
                         </div>
                       )}
@@ -1353,6 +1413,27 @@ export default function Dashboard() {
           overflow-wrap: anywhere;
         }
 
+        .project-services-detail {
+          flex: 1 1 100%;
+        }
+
+        .project-services-list {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 9px;
+        }
+
+        .project-service-tag {
+          display: inline-block;
+          padding: 8px 12px;
+          border: 1px solid #dedbd3;
+          background: #f5f4f0;
+          color: #242521;
+          font-size: 11px;
+          line-height: 1.5;
+        }
+
         .project-detail-description {
           flex: 1 1 100%;
         }
@@ -1815,6 +1896,14 @@ export default function Dashboard() {
           .project-card-details {
             flex-direction: column;
             gap: 20px;
+          }
+
+          .project-services-list {
+            align-items: flex-start;
+          }
+
+          .project-service-tag {
+            max-width: 100%;
           }
 
           .deliverable-item {

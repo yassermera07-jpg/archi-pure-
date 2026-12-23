@@ -1,4 +1,3 @@
-
 "use client";
 
 import ProjectChat from "../dashboard/ProjectChat";
@@ -39,6 +38,13 @@ const statusLabels: Record<string, string> = {
   revisions: "Revisions",
   completed: "Completed",
   delivered: "Delivered",
+};
+
+const serviceLabels: Record<string, string> = {
+  "3d_modelling": "3D Modelling",
+  interior_rendering: "Interior Rendering",
+  exterior_rendering: "Exterior Rendering",
+  animation: "Animation",
 };
 
 export default function AdminPage() {
@@ -105,7 +111,6 @@ export default function AdminPage() {
     loadProjects();
   }, [router]);
 
-  // Open and highlight the project linked to a notification.
   useEffect(() => {
     if (loading || error || projects.length === 0) return;
 
@@ -122,7 +127,6 @@ export default function AdminPage() {
 
     setHighlightedProjectId(projectId);
 
-    // Wait for the project cards to render before scrolling.
     const scrollTimer = window.setTimeout(() => {
       const projectElement = document.getElementById(
         `project-${projectId}`
@@ -135,7 +139,6 @@ export default function AdminPage() {
         });
       }
 
-      // Remove the parameter after opening the project.
       const updatedUrl = new URL(window.location.href);
       updatedUrl.searchParams.delete("openProject");
 
@@ -146,7 +149,6 @@ export default function AdminPage() {
       );
     }, 300);
 
-    // Keep the highlight visible briefly.
     const highlightTimer = window.setTimeout(() => {
       setHighlightedProjectId(null);
     }, 6000);
@@ -399,6 +401,16 @@ export default function AdminPage() {
       : "FILE";
   }
 
+  function getRequestedServices(details: Record<string, any>) {
+    const services = details.services;
+
+    if (!Array.isArray(services)) return [];
+
+    return services
+      .filter((service): service is string => typeof service === "string")
+      .map((service) => serviceLabels[service] || service.replace(/_/g, " "));
+  }
+
   return (
     <main className="admin-page">
       {notification && (
@@ -514,6 +526,7 @@ export default function AdminPage() {
               const details = project.project_details || {};
               const clientFiles = project.file_paths || [];
               const deliverables = project.deliverable_paths || [];
+              const requestedServices = getRequestedServices(details);
 
               const isHighlighted =
                 highlightedProjectId === project.id;
@@ -603,6 +616,28 @@ export default function AdminPage() {
                         {project.phone || "Not provided"}
                       </strong>
                     </div>
+                  </div>
+
+                  {/* SERVICES REQUESTED */}
+                  <div className="services-requested">
+                    <span className="services-heading">
+                      SERVICES REQUESTED
+                    </span>
+
+                    {requestedServices.length > 0 ? (
+                      <div className="services-list">
+                        {requestedServices.map((service, index) => (
+                          <span className="service-tag" key={`${service}-${index}`}>
+                            <span className="service-check">✓</span>
+                            {service}
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="no-services">
+                        No services recorded.
+                      </p>
+                    )}
                   </div>
 
                   {details.description && (
@@ -766,7 +801,6 @@ export default function AdminPage() {
                     )}
                   </div>
 
-                  {/* Shared project activity timeline */}
                   <ProjectActivityTimeline
                     projectId={project.id}
                     language="en"
@@ -1082,6 +1116,51 @@ export default function AdminPage() {
           font-size: 12px;
           font-weight: 600;
           overflow-wrap: anywhere;
+        }
+
+        /* SERVICES REQUESTED */
+
+        .services-requested {
+          padding: 23px 0;
+          border-bottom: 1px solid #dedbd3;
+        }
+
+        .services-heading {
+          display: block;
+          font-size: 9px;
+          letter-spacing: 1.3px;
+          color: #77766f;
+          margin-bottom: 14px;
+        }
+
+        .services-list {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 9px;
+        }
+
+        .service-tag {
+          display: inline-flex;
+          align-items: center;
+          gap: 8px;
+          padding: 10px 13px;
+          background: #ebe9e2;
+          border: 1px solid #dedbd3;
+          color: #242521;
+          font-size: 11px;
+          font-weight: 600;
+        }
+
+        .service-check {
+          color: #b69b70;
+          font-size: 13px;
+          font-weight: 700;
+        }
+
+        .no-services {
+          color: #77766f;
+          font-size: 12px;
+          margin: 0;
         }
 
         .project-description {

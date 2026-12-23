@@ -29,6 +29,22 @@ const MAX_LENGTHS = {
   description: 10000,
 };
 
+const ALLOWED_SERVICES = [
+  "3d_modelling",
+  "interior_rendering",
+  "exterior_rendering",
+  "animation",
+] as const;
+
+type Service = (typeof ALLOWED_SERVICES)[number];
+
+const SERVICE_LABELS: Record<Service, string> = {
+  "3d_modelling": "3D Modelling",
+  interior_rendering: "Interior Rendering",
+  exterior_rendering: "Exterior Rendering",
+  animation: "Architectural Animation",
+};
+
 const ALLOWED_EXTENSIONS: Record<string, string[]> = {
   plans: ["pdf", "dwg", "dxf"],
   images: ["jpg", "jpeg", "png", "webp"],
@@ -87,13 +103,23 @@ export async function POST(request: Request) {
 
     if (authError || !authData.user) {
       return NextResponse.json(
-        { error: "Your login session is invalid or expired. Please log in again." },
+        {
+          error:
+            "Your login session is invalid or expired. Please log in again.",
+        },
         { status: 401 }
       );
     }
 
     const userId = authData.user.id;
     const body = await request.json();
+
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json(
+        { error: "Invalid submission data." },
+        { status: 400 }
+      );
+    }
 
     const name = getText(body.name);
     const email = getText(body.email).toLowerCase();
@@ -107,9 +133,51 @@ export async function POST(request: Request) {
       description: getText(body.description),
     };
 
+    // Validate required services.
+    if (
+      !Array.isArray(body.services) ||
+      body.services.length === 0
+    ) {
+      return NextResponse.json(
+        { error: "Please select at least one service." },
+        { status: 400 }
+      );
+    }
+
+    if (
+      body.services.some(
+        (service: unknown) =>
+          typeof service !== "string" ||
+          !ALLOWED_SERVICES.includes(service as Service)
+      )
+    ) {
+      return NextResponse.json(
+        { error: "One or more selected services are invalid." },
+        { status: 400 }
+      );
+    }
+
+    if (new Set(body.services).size !== body.services.length) {
+      return NextResponse.json(
+        { error: "Duplicate services are not allowed." },
+        { status: 400 }
+      );
+    }
+
+    const services = body.services as Service[];
+
+    // Save services inside the existing project_details JSON field.
+    const completeProjectDetails = {
+      ...projectDetails,
+      services,
+    };
+
     if (!name || !email || !phone || !projectName) {
       return NextResponse.json(
-        { error: "Name, email, phone, and project name are required." },
+        {
+          error:
+            "Name, email, phone, and project name are required.",
+        },
         { status: 400 }
       );
     }
@@ -126,16 +194,26 @@ export async function POST(request: Request) {
       [email, MAX_LENGTHS.email, "Email"],
       [phone, MAX_LENGTHS.phone, "Phone"],
       [projectName, MAX_LENGTHS.projectName, "Project name"],
-      [projectDetails.projectType, MAX_LENGTHS.projectType, "Project type"],
+      [
+        projectDetails.projectType,
+        MAX_LENGTHS.projectType,
+        "Project type",
+      ],
       [projectDetails.location, MAX_LENGTHS.location, "Location"],
       [projectDetails.budget, MAX_LENGTHS.budget, "Budget"],
-      [projectDetails.description, MAX_LENGTHS.description, "Description"],
+      [
+        projectDetails.description,
+        MAX_LENGTHS.description,
+        "Description",
+      ],
     ] as const;
 
     for (const [value, maxLength, label] of fields) {
       if (value.length > maxLength) {
         return NextResponse.json(
-          { error: `${label} must be ${maxLength} characters or fewer.` },
+          {
+            error: `${label} must be ${maxLength} characters or fewer.`,
+          },
           { status: 400 }
         );
       }
@@ -153,7 +231,9 @@ export async function POST(request: Request) {
       body.files.length > MAX_FILES
     ) {
       return NextResponse.json(
-        { error: `You can upload a maximum of ${MAX_FILES} files.` },
+        {
+          error: `You can upload a maximum of ${MAX_FILES} files.`,
+        },
         { status: 400 }
       );
     }
@@ -208,7 +288,9 @@ export async function POST(request: Request) {
 
     if (totalSize > MAX_TOTAL_SIZE) {
       return NextResponse.json(
-        { error: "The total upload size cannot exceed 100 MB." },
+        {
+          error: "The total upload size cannot exceed 100 MB.",
+        },
         { status: 400 }
       );
     }
@@ -217,11 +299,15 @@ export async function POST(request: Request) {
 
     // Verify every uploaded object exists.
     for (const file of files) {
-      const { data: objects, error: listError } = await supabase.storage
-        .from("Project Files")
-        .list(file.path.substring(0, file.path.lastIndexOf("/")), {
-          search: file.path.split("/").pop(),
-        });
+      const { data: objects, error: listError } =
+        await supabase.storage
+          .from("Project Files")
+          .list(
+            file.path.substring(0, file.path.lastIndexOf("/")),
+            {
+              search: file.path.split("/").pop(),
+            }
+          );
 
       if (listError) {
         throw listError;
@@ -233,12 +319,18 @@ export async function POST(request: Request) {
 
       if (!object) {
         return NextResponse.json(
-          { error: "One or more uploaded files could not be found." },
+          {
+            error:
+              "One or more uploaded files could not be found.",
+          },
           { status: 400 }
         );
       }
 
-      if (object.metadata?.size && object.metadata.size !== file.size) {
+      if (
+        object.metadata?.size &&
+        object.metadata.size !== file.size
+      ) {
         return NextResponse.json(
           { error: "Uploaded file size does not match." },
           { status: 400 }
@@ -246,6 +338,7 @@ export async function POST(request: Request) {
       }
     }
 
+    // Save the project and selected services.
     const { data, error } = await supabase
       .from("project_submissions")
       .insert({
@@ -254,7 +347,7 @@ export async function POST(request: Request) {
         email,
         phone,
         project_name: projectName,
-        project_details: projectDetails,
+        project_details: completeProjectDetails,
         file_paths: uploadedPaths,
       })
       .select("id, project_name")
@@ -266,7 +359,7 @@ export async function POST(request: Request) {
 
     submissionSaved = true;
 
-    // RECORD INITIAL PROJECT TIMELINE EVENT
+    // Record initial project timeline event.
     await createSubmissionActivity({
       projectId: data.id,
       userId,
@@ -297,7 +390,10 @@ export async function POST(request: Request) {
           .insert(notifications);
 
         if (notificationError) {
-          console.error("PROJECT NOTIFICATION ERROR:", notificationError);
+          console.error(
+            "PROJECT NOTIFICATION ERROR:",
+            notificationError
+          );
         }
       }
     } catch (error) {
@@ -307,6 +403,10 @@ export async function POST(request: Request) {
     // Send email notification.
     try {
       const resend = new Resend(process.env.RESEND_API_KEY);
+
+      const selectedServiceLabels = services
+        .map((service) => SERVICE_LABELS[service])
+        .join("\n- ");
 
       const { error: emailError } = await resend.emails.send({
         from: "Archi Pure <onboarding@resend.dev>",
@@ -327,6 +427,9 @@ PROJECT DETAILS
 Project type: ${projectDetails.projectType}
 Location: ${projectDetails.location}
 Budget: ${projectDetails.budget}
+
+REQUESTED SERVICES
+- ${selectedServiceLabels}
 
 Description:
 ${projectDetails.description}
@@ -349,6 +452,7 @@ Client account ID: ${userId}
       success: true,
       submissionId: data.id,
       projectName: data.project_name,
+      services,
       message: "Your project has been submitted successfully.",
     });
   } catch (error) {
