@@ -21,6 +21,54 @@ const MESSAGE_FIELDS =
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+// CORS
+function isAllowedOrigin(origin: string) {
+  return (
+    /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin) ||
+    origin === "capacitor://localhost"
+  );
+}
+
+function addCorsHeaders(response: Response, request: Request) {
+  const origin = request.headers.get("origin");
+
+  if (origin && isAllowedOrigin(origin)) {
+    response.headers.set("Access-Control-Allow-Origin", origin);
+    response.headers.set(
+      "Access-Control-Allow-Methods",
+      "POST, PATCH, DELETE, OPTIONS"
+    );
+    response.headers.set(
+      "Access-Control-Allow-Headers",
+      "Content-Type, Authorization"
+    );
+
+    const existingVary = response.headers.get("Vary");
+    response.headers.set(
+      "Vary",
+      existingVary ? `${existingVary}, Origin` : "Origin"
+    );
+  }
+
+  return response;
+}
+
+export async function OPTIONS(request: Request) {
+  const response = new Response(null, { status: 204 });
+
+  return addCorsHeaders(response, request);
+}
+
+type RouteHandler = (request: Request) => Promise<Response>;
+
+async function withCors(
+  request: Request,
+  handler: RouteHandler
+): Promise<Response> {
+  const response = await handler(request);
+  return addCorsHeaders(response, request);
+}
+
 async function authenticate(request: Request) {
   const authorization = request.headers.get("authorization");
 
@@ -190,7 +238,7 @@ function getTimeWindow() {
 }
 
 // SEND A MESSAGE OR REPLY
-export async function POST(request: Request): Promise<Response> {
+async function handlePOST(request: Request): Promise<Response> {
   try {
     const { user, error: authResponse } =
       await authenticate(request);
@@ -373,7 +421,7 @@ export async function POST(request: Request): Promise<Response> {
 }
 
 // EDIT YOUR OWN MESSAGE
-export async function PATCH(request: Request): Promise<Response> {
+async function handlePATCH(request: Request): Promise<Response> {
   try {
     const { user, error: authResponse } =
       await authenticate(request);
@@ -481,7 +529,7 @@ export async function PATCH(request: Request): Promise<Response> {
 }
 
 // SOFT DELETE YOUR OWN MESSAGE
-export async function DELETE(request: Request): Promise<Response> {
+async function handleDELETE(request: Request): Promise<Response> {
   try {
     const { user, error: authResponse } =
       await authenticate(request);
@@ -591,4 +639,17 @@ export async function DELETE(request: Request): Promise<Response> {
       { status: 500 }
     );
   }
+}
+
+// Export handlers with CORS support
+export async function POST(request: Request): Promise<Response> {
+  return withCors(request, handlePOST);
+}
+
+export async function PATCH(request: Request): Promise<Response> {
+  return withCors(request, handlePATCH);
+}
+
+export async function DELETE(request: Request): Promise<Response> {
+  return withCors(request, handleDELETE);
 }
