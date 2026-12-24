@@ -15,14 +15,64 @@ const supabase = createClient(
 
 const BUCKET = "chat-attachments";
 
+const ALLOWED_ORIGINS = [
+  "http://localhost:5173",
+  "http://127.0.0.1:5173",
+  "https://archi-pure.vercel.app",
+];
+
+function getCorsHeaders(request: Request) {
+  const origin = request.headers.get("origin") || "";
+  const headers = new Headers();
+
+  headers.set("Vary", "Origin");
+  headers.set("Access-Control-Allow-Methods", "POST, OPTIONS");
+  headers.set(
+    "Access-Control-Allow-Headers",
+    "Authorization, Content-Type"
+  );
+  headers.set("Access-Control-Max-Age", "86400");
+
+  if (ALLOWED_ORIGINS.includes(origin)) {
+    headers.set("Access-Control-Allow-Origin", origin);
+  }
+
+  return headers;
+}
+
+function jsonResponse(
+  request: Request,
+  body: unknown,
+  status = 200
+) {
+  return NextResponse.json(body, {
+    status,
+    headers: getCorsHeaders(request),
+  });
+}
+
+export async function OPTIONS(request: Request) {
+  const origin = request.headers.get("origin") || "";
+
+  if (!ALLOWED_ORIGINS.includes(origin)) {
+    return new NextResponse(null, { status: 403 });
+  }
+
+  return new NextResponse(null, {
+    status: 204,
+    headers: getCorsHeaders(request),
+  });
+}
+
 export async function POST(request: Request) {
   try {
     const authorization = request.headers.get("authorization");
 
     if (!authorization?.startsWith("Bearer ")) {
-      return NextResponse.json(
+      return jsonResponse(
+        request,
         { error: "You must be logged in." },
-        { status: 401 }
+        401
       );
     }
 
@@ -34,9 +84,10 @@ export async function POST(request: Request) {
     } = await supabase.auth.getUser(token);
 
     if (authError || !user) {
-      return NextResponse.json(
+      return jsonResponse(
+        request,
         { error: "Invalid or expired session." },
-        { status: 401 }
+        401
       );
     }
 
@@ -50,9 +101,10 @@ export async function POST(request: Request) {
         projectId
       )
     ) {
-      return NextResponse.json(
+      return jsonResponse(
+        request,
         { error: "Invalid project ID." },
-        { status: 400 }
+        400
       );
     }
 
@@ -65,17 +117,17 @@ export async function POST(request: Request) {
           path.startsWith(`${projectId}/`)
       )
     ) {
-      return NextResponse.json(
+      return jsonResponse(
+        request,
         { error: "Invalid attachment paths." },
-        { status: 400 }
+        400
       );
     }
 
     if (paths.length === 0) {
-      return NextResponse.json({ signedUrls: {} });
+      return jsonResponse(request, { signedUrls: {} });
     }
 
-    // Verify project access.
     const { data: project, error: projectError } = await supabase
       .from("project_submissions")
       .select("id, user_id")
@@ -83,9 +135,10 @@ export async function POST(request: Request) {
       .maybeSingle();
 
     if (projectError || !project) {
-      return NextResponse.json(
+      return jsonResponse(
+        request,
         { error: "Project not found." },
-        { status: 404 }
+        404
       );
     }
 
@@ -96,13 +149,13 @@ export async function POST(request: Request) {
       .maybeSingle();
 
     if (project.user_id !== user.id && !admin) {
-      return NextResponse.json(
+      return jsonResponse(
+        request,
         { error: "You are not authorized to access this project." },
-        { status: 403 }
+        403
       );
     }
 
-    // Only sign files actually attached to messages in this project.
     const uniquePaths = [...new Set(paths)];
 
     const { data: messages, error: messagesError } = await supabase
@@ -112,9 +165,10 @@ export async function POST(request: Request) {
       .in("attachment_path", uniquePaths);
 
     if (messagesError) {
-      return NextResponse.json(
+      return jsonResponse(
+        request,
         { error: "Could not verify attachments." },
-        { status: 500 }
+        500
       );
     }
 
@@ -140,13 +194,14 @@ export async function POST(request: Request) {
       })
     );
 
-    return NextResponse.json({ signedUrls });
+    return jsonResponse(request, { signedUrls });
   } catch (error) {
     console.error("Chat signing API error:", error);
 
-    return NextResponse.json(
+    return jsonResponse(
+      request,
       { error: "Could not load chat attachments." },
-      { status: 500 }
+      500
     );
   }
 }
