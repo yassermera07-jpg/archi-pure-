@@ -18,7 +18,47 @@ const resend = new Resend(process.env.RESEND_API_KEY);
 
 const BUCKET = "Project Files";
 const MAX_FILE_SIZE = 20 * 1024 * 1024;
+const ALLOWED_ORIGINS = new Set([
+  "https://archi-pure.vercel.app",
+  "http://localhost:5173",
+  "http://127.0.0.1:5173",
+  "https://localhost",
+  "http://localhost",
+  "capacitor://localhost",
+]);
 
+function addCorsHeaders(
+  response: NextResponse,
+  request: Request
+) {
+  const origin = request.headers.get("origin");
+
+  response.headers.set("Vary", "Origin");
+
+  if (origin && ALLOWED_ORIGINS.has(origin)) {
+    response.headers.set(
+      "Access-Control-Allow-Origin",
+      origin
+    );
+
+    response.headers.set(
+      "Access-Control-Allow-Methods",
+      "GET, POST, PATCH, OPTIONS"
+    );
+
+    response.headers.set(
+      "Access-Control-Allow-Headers",
+      "Authorization, Content-Type, apikey, x-client-info"
+    );
+
+    response.headers.set(
+      "Access-Control-Max-Age",
+      "86400"
+    );
+  }
+
+  return response;
+}
 const allowedStatuses = [
   "new",
   "approved",
@@ -482,7 +522,7 @@ async function verifyAdmin(userId: string) {
 }
 
 // GET: LOAD ALL CLIENT PROJECTS
-export async function GET(request: Request) {
+async function getAdmin(request: Request) {
   try {
     const user = await getAuthenticatedUser(request);
 
@@ -520,7 +560,7 @@ export async function GET(request: Request) {
 }
 
 // PATCH: UPDATE PROJECT STATUS, RECORD ACTIVITY AND EMAIL CLIENT
-export async function PATCH(request: Request) {
+async function patchAdmin(request: Request) {
   try {
     const user = await getAuthenticatedUser(request);
 
@@ -696,7 +736,7 @@ export async function PATCH(request: Request) {
 }
 
 // POST: UPLOAD DELIVERABLES OR GENERATE SECURE FILE LINKS
-export async function POST(request: Request) {
+async function postAdmin(request: Request) {
   try {
     const user = await getAuthenticatedUser(request);
 
@@ -914,4 +954,37 @@ export async function POST(request: Request) {
       { status: 500 }
     );
   }
+}
+// CORS PREFLIGHT
+export async function OPTIONS(request: Request) {
+  const origin = request.headers.get("origin");
+
+  if (origin && !ALLOWED_ORIGINS.has(origin)) {
+    return new NextResponse(null, {
+      status: 403,
+    });
+  }
+
+  return addCorsHeaders(
+    new NextResponse(null, { status: 204 }),
+    request
+  );
+}
+
+// GET: ADMIN PROJECTS
+export async function GET(request: Request) {
+  const response = await getAdmin(request);
+  return addCorsHeaders(response, request);
+}
+
+// PATCH: UPDATE PROJECT STATUS
+export async function PATCH(request: Request) {
+  const response = await patchAdmin(request);
+  return addCorsHeaders(response, request);
+}
+
+// POST: UPLOAD FILES AND GENERATE SIGNED URLS
+export async function POST(request: Request) {
+  const response = await postAdmin(request);
+  return addCorsHeaders(response, request);
 }
