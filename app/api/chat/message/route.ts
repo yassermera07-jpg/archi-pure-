@@ -16,12 +16,11 @@ const supabase = createClient(
 const TEN_MINUTES = 10 * 60 * 1000;
 
 const MESSAGE_FIELDS =
-  "id, project_id, sender_id, message, created_at, read_at, attachment_path, attachment_type, attachment_name, edited_at, reply_to_message_id, deleted_at";
+  "id, project_id, sender_id, message, original_message, created_at, read_at, attachment_path, attachment_type, attachment_name, edited_at, reply_to_message_id, deleted_at";
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// CORS
 function isAllowedOrigin(origin: string) {
   return (
     /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin) ||
@@ -54,9 +53,7 @@ function addCorsHeaders(response: Response, request: Request) {
 }
 
 export async function OPTIONS(request: Request) {
-  const response = new Response(null, { status: 204 });
-
-  return addCorsHeaders(response, request);
+  return addCorsHeaders(new Response(null, { status: 204 }), request);
 }
 
 type RouteHandler = (request: Request) => Promise<Response>;
@@ -420,7 +417,7 @@ async function handlePOST(request: Request): Promise<Response> {
   }
 }
 
-// EDIT YOUR OWN MESSAGE
+// EDIT YOUR OWN MESSAGE AND PRESERVE ITS FIRST VERSION
 async function handlePATCH(request: Request): Promise<Response> {
   try {
     const { user, error: authResponse } =
@@ -485,6 +482,8 @@ async function handlePATCH(request: Request): Promise<Response> {
         .from("project_messages")
         .update({
           message: newMessage,
+          original_message:
+            existingMessage.original_message ?? existingMessage.message,
           edited_at: now,
         })
         .eq("id", messageId)
@@ -641,7 +640,6 @@ async function handleDELETE(request: Request): Promise<Response> {
   }
 }
 
-// Export handlers with CORS support
 export async function POST(request: Request): Promise<Response> {
   return withCors(request, handlePOST);
 }
