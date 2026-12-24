@@ -295,6 +295,7 @@ const translations = {
 
 const exteriorImages = [
   "2 (2).jpg",
+  "2.1.jpg",
   "4 (3).png",
   "4 (4).png",
   "5.png",
@@ -309,6 +310,9 @@ const exteriorImages = [
 
 const interiorImages = [
   "1 (2).jpg",
+  "1.1.jpg",
+  "1.2.jpg",
+  "Scene 11.png",
   "Enscape_2024-05-29-18-06-39.png",
   "Scene 1.png",
   "Scene 2.png",
@@ -341,10 +345,29 @@ const animations = [
     videoId: "e-S2OV8nSkQ",
   },
 ];
-
+const heroImages = [
+  "/projects-watermarked/interior-renders/Scene%202.png",
+  "/projects-watermarked/interior-renders/Scene%203.png",
+  "/projects-watermarked/exterior-renders/5.png",
+  "/projects-watermarked/exterior-renders/2.1.jpg",
+];
 export default function Home() {
   const router = useRouter();
+const [heroImage, setHeroImage] = useState("");
 
+useEffect(() => {
+  const previousImage = localStorage.getItem("archipure-hero-image");
+
+  const availableImages = heroImages.filter(
+    (image) => image !== previousImage
+  );
+
+  const nextImage =
+    availableImages[Math.floor(Math.random() * availableImages.length)];
+
+  setHeroImage(nextImage);
+  localStorage.setItem("archipure-hero-image", nextImage);
+}, []);
   const [language, setLanguage] = useState<Language>("fr");
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -794,7 +817,17 @@ export default function Home() {
         </div>
       </nav>
 
-      <section className="hero" id="home">
+      <section
+  className="hero"
+  id="home"
+  style={
+    heroImage
+      ? {
+          backgroundImage: `url("${heroImage}")`,
+        }
+      : undefined
+  }
+>
         <div className="hero-overlay" />
 
         <div className="hero-content">

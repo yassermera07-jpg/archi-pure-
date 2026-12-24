@@ -230,8 +230,8 @@ export default function LoginPage() {
       <section className="ap-signup-main">
         <div className="ap-signup-image">
           <img
-            src="https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1800&q=90"
-            alt="Contemporary architecture"
+            src="/projects-watermarked/interior-renders/Scene%202.png"
+            alt="Archi Pure architectural interior visualization"
           />
 
           <div className="ap-signup-image-overlay" />
