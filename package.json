@@ -19,6 +19,7 @@
     "resend": "^6.50.0"
   },
   "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
     "@capacitor/cli": "^9.2.1",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",

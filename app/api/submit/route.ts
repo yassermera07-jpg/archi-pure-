@@ -1,4 +1,4 @@
-
+﻿
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { Resend } from "resend";
@@ -404,16 +404,46 @@ export async function POST(request: Request) {
     try {
       const resend = new Resend(process.env.RESEND_API_KEY);
 
+      const escapeHtml = (value: unknown) =>
+        String(value ?? "—").replace(/[&<>"']/g, (character) => {
+          const entities: Record<string, string> = {
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;",
+          };
+          return entities[character] ?? character;
+        });
+
       const selectedServiceLabels = services
         .map((service) => SERVICE_LABELS[service])
         .join("\n- ");
+
+      const serviceItems = services
+        .map(
+          (service) =>
+            `<li style="margin:0 0 8px;color:#44443f;">${escapeHtml(SERVICE_LABELS[service])}</li>`
+        )
+        .join("");
+
+      const dashboardUrl = "https://archi-pure.vercel.app/admin";
+
+      const safeProjectName = escapeHtml(projectName);
+      const safeName = escapeHtml(name);
+      const safeEmail = escapeHtml(email);
+      const safePhone = escapeHtml(phone);
+      const safeProjectType = escapeHtml(projectDetails.projectType);
+      const safeLocation = escapeHtml(projectDetails.location);
+      const safeBudget = escapeHtml(projectDetails.budget);
+      const safeDescription = escapeHtml(projectDetails.description);
 
       const { error: emailError } = await resend.emails.send({
         from: "Archi Pure <onboarding@resend.dev>",
         to: process.env.NOTIFICATION_EMAIL!,
         subject: `New Project: ${projectName} - Archi Pure`,
         text: `
-A new project has been submitted.
+A new project has been submitted to Archi Pure.
 
 PROJECT NAME
 ${projectName}
@@ -438,6 +468,160 @@ Uploaded files: ${uploadedPaths.length}
 
 Submission ID: ${data.id}
 Client account ID: ${userId}
+
+Open your admin dashboard:
+${dashboardUrl}
+        `,
+        html: `
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>New Project - Archi Pure</title>
+</head>
+<body style="margin:0;padding:0;background-color:#eeede8;font-family:Arial,Helvetica,sans-serif;color:#242521;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#eeede8;padding:32px 12px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:600px;background-color:#f5f4f0;border:1px solid #dedbd3;">
+
+          <tr>
+            <td align="center" style="background-color:#242521;padding:36px 24px 30px;">
+              <img
+                src="https://archi-pure.vercel.app/archi-pure-logo.jpg.png"
+                alt="Archi Pure"
+                width="150"
+                style="display:block;width:150px;max-width:100%;height:auto;margin:0 auto;border:0;"
+              />
+              <div style="margin-top:10px;font-size:10px;letter-spacing:3px;color:#b69b70;">
+                ARCHITECTURE &amp; 3D VISUALIZATION
+              </div>
+            </td>
+          </tr>
+
+          <tr>
+            <td style="padding:36px 32px 18px;">
+              <div style="display:inline-block;background-color:#e9e4d9;color:#8c744e;padding:8px 12px;font-size:10px;font-weight:bold;letter-spacing:1.5px;">
+                NEW PROJECT REQUEST
+              </div>
+              <h1 style="margin:22px 0 12px;font-size:29px;line-height:1.25;font-weight:500;color:#242521;">
+                A new project has arrived.
+              </h1>
+              <p style="margin:0;color:#77766f;font-size:14px;line-height:1.8;">
+                A new client submission has been received. Here is a summary of the project.
+              </p>
+            </td>
+          </tr>
+
+          <tr>
+            <td style="padding:12px 32px 8px;">
+              <div style="border-top:1px solid #dedbd3;padding-top:24px;">
+                <div style="font-size:10px;font-weight:bold;letter-spacing:2px;color:#b69b70;margin-bottom:14px;">
+                  PROJECT INFORMATION
+                </div>
+                <div style="font-size:21px;font-weight:600;color:#242521;line-height:1.4;">
+                  ${safeProjectName}
+                </div>
+              </div>
+            </td>
+          </tr>
+
+          <tr>
+            <td style="padding:18px 32px;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#ffffff;border:1px solid #dedbd3;">
+                <tr>
+                  <td style="padding:15px 16px;border-bottom:1px solid #eeeae2;color:#77766f;font-size:12px;width:38%;">Client name</td>
+                  <td style="padding:15px 16px;border-bottom:1px solid #eeeae2;color:#242521;font-size:13px;font-weight:bold;">${safeName}</td>
+                </tr>
+                <tr>
+                  <td style="padding:15px 16px;border-bottom:1px solid #eeeae2;color:#77766f;font-size:12px;">Email</td>
+                  <td style="padding:15px 16px;border-bottom:1px solid #eeeae2;font-size:13px;">
+                    <a href="mailto:${safeEmail}" style="color:#92794f;text-decoration:none;">${safeEmail}</a>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding:15px 16px;border-bottom:1px solid #eeeae2;color:#77766f;font-size:12px;">Phone</td>
+                  <td style="padding:15px 16px;border-bottom:1px solid #eeeae2;color:#242521;font-size:13px;">${safePhone}</td>
+                </tr>
+                <tr>
+                  <td style="padding:15px 16px;border-bottom:1px solid #eeeae2;color:#77766f;font-size:12px;">Project type</td>
+                  <td style="padding:15px 16px;border-bottom:1px solid #eeeae2;color:#242521;font-size:13px;">${safeProjectType}</td>
+                </tr>
+                <tr>
+                  <td style="padding:15px 16px;border-bottom:1px solid #eeeae2;color:#77766f;font-size:12px;">Location</td>
+                  <td style="padding:15px 16px;border-bottom:1px solid #eeeae2;color:#242521;font-size:13px;">${safeLocation}</td>
+                </tr>
+                <tr>
+                  <td style="padding:15px 16px;color:#77766f;font-size:12px;">Budget</td>
+                  <td style="padding:15px 16px;color:#242521;font-size:13px;">${safeBudget}</td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <tr>
+            <td style="padding:8px 32px 20px;">
+              <div style="font-size:10px;font-weight:bold;letter-spacing:2px;color:#b69b70;margin-bottom:14px;">
+                REQUESTED SERVICES
+              </div>
+              <ul style="margin:0;padding:0 0 0 20px;font-size:13px;line-height:1.7;">
+                ${serviceItems}
+              </ul>
+            </td>
+          </tr>
+
+          <tr>
+            <td style="padding:0 32px 22px;">
+              <div style="font-size:10px;font-weight:bold;letter-spacing:2px;color:#b69b70;margin-bottom:12px;">
+                PROJECT DESCRIPTION
+              </div>
+              <div style="background-color:#ffffff;border:1px solid #dedbd3;padding:18px;color:#44443f;font-size:13px;line-height:1.8;white-space:pre-wrap;">${safeDescription}</div>
+            </td>
+          </tr>
+
+          <tr>
+            <td style="padding:0 32px 28px;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#eae7df;">
+                <tr>
+                  <td style="padding:16px;font-size:12px;color:#77766f;">
+                    <strong style="color:#242521;">${uploadedPaths.length}</strong> uploaded file(s)
+                    <br>
+                    <span style="font-size:10px;">Submission ID: ${escapeHtml(data.id)}</span>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <tr>
+            <td align="center" style="padding:0 32px 38px;">
+              <a href="${dashboardUrl}" style="display:inline-block;background-color:#242521;color:#f5f4f0;text-decoration:none;padding:17px 28px;font-size:11px;font-weight:bold;letter-spacing:1.5px;">
+                VIEW PROJECT IN DASHBOARD
+              </a>
+              <p style="margin:16px 0 0;font-size:11px;color:#77766f;">
+                Review the submission and contact your client from your dashboard.
+              </p>
+            </td>
+          </tr>
+
+          <tr>
+            <td align="center" style="background-color:#242521;padding:25px 20px;">
+              <div style="font-size:11px;letter-spacing:2px;color:#b69b70;">ARCHI PURE</div>
+              <div style="margin-top:9px;font-size:10px;line-height:1.7;color:#c4c0b7;">
+                Designed for spaces. Created with vision.
+                <br>
+                Architecture &amp; 3D Visualization
+              </div>
+            </td>
+          </tr>
+
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
         `,
       });
 

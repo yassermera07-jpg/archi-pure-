@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import ProjectChat from "../dashboard/ProjectChat";
 import NotificationsBell from "../components/NotificationsBell";
@@ -30,6 +30,58 @@ type Notification = {
   type: "success" | "error";
 };
 
+type Analytics = {
+  website_visits: number;
+  unique_visitors: number;
+  apk_downloads: number;
+  app_installations: number;
+  registered_accounts: number;
+};
+
+type AnalyticsBreakdown = {
+  name: string;
+  visits: number;
+};
+
+type WeeklyMetrics = {
+  website_visits: number;
+  unique_visitors: number;
+  apk_downloads: number;
+  app_installations: number;
+  new_accounts: number;
+  new_requests: number;
+  status_changes: number;
+  deliverables: number;
+};
+
+type WeeklyAnalytics = {
+  week_start: string;
+  week_end: string;
+  previous_week_start: string;
+  previous_week_end: string;
+  current: WeeklyMetrics;
+  previous: WeeklyMetrics;
+  daily: {
+    date: string;
+    visits: number;
+    unique_visitors: number;
+    new_requests: number;
+    status_changes: number;
+    deliverables: number;
+  }[];
+};
+
+type AudienceAnalytics = {
+  week_start: string;
+  new_visitors: number;
+  returning_visitors: number;
+  countries: AnalyticsBreakdown[];
+  cities: AnalyticsBreakdown[];
+  traffic_sources: AnalyticsBreakdown[];
+  devices: AnalyticsBreakdown[];
+  browsers: AnalyticsBreakdown[];
+};
+
 const statusLabels: Record<string, string> = {
   new: "New Request",
   approved: "Approved",
@@ -51,6 +103,9 @@ export default function AdminPage() {
   const router = useRouter();
 
   const [projects, setProjects] = useState<Project[]>([]);
+  const [analytics, setAnalytics] = useState<Analytics | null>(null);
+  const [weeklyAnalytics, setWeeklyAnalytics] = useState<WeeklyAnalytics | null>(null);
+  const [audienceAnalytics, setAudienceAnalytics] = useState<AudienceAnalytics | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notification, setNotification] = useState<Notification | null>(null);
@@ -99,6 +154,9 @@ export default function AdminPage() {
         }
 
         setProjects(result.projects || []);
+        setAnalytics(result.analytics || null);
+        setWeeklyAnalytics(result.weeklyAnalytics || null);
+        setAudienceAnalytics(result.audienceAnalytics || null);
       } catch (err) {
         setError(
           err instanceof Error ? err.message : "Something went wrong."
@@ -498,6 +556,181 @@ export default function AdminPage() {
           </div>
         </div>
 
+        <section className="analytics-section">
+          <div className="analytics-section-heading">
+            <div>
+              <p className="eyebrow">ARCHI PURE / INSIGHTS</p>
+              <h2>Website Analytics</h2>
+            </div>
+            <span className="analytics-period">Lifetime performance</span>
+          </div>
+
+          <div className="analytics-overview-grid">
+            {([
+              { label: "Website visits", value: analytics?.website_visits ?? 0 },
+              { label: "Unique visitors", value: analytics?.unique_visitors ?? 0 },
+              { label: "APK downloads", value: analytics?.apk_downloads ?? 0 },
+              { label: "App installations", value: analytics?.app_installations ?? 0 },
+              { label: "Registered accounts", value: analytics?.registered_accounts ?? 0 },
+            ]).map((item) => (
+              <article className="analytics-overview-card" key={item.label}>
+                <span>{item.label}</span>
+                <strong>{item.value.toLocaleString()}</strong>
+              </article>
+            ))}
+          </div>
+
+          <div className="analytics-panel">
+            <div className="analytics-panel-heading">
+              <div>
+                <p className="eyebrow">WEEKLY REPORT</p>
+                <h3>Weekly Performance</h3>
+              </div>
+              {weeklyAnalytics && (
+                <span className="analytics-date">
+                  {weeklyAnalytics.week_start} — {weeklyAnalytics.week_end}
+                </span>
+              )}
+            </div>
+
+            {weeklyAnalytics ? (
+              <>
+                <div className="weekly-metrics-grid">
+                  {([
+                    { label: "Website visits", key: "website_visits" },
+                    { label: "Unique visitors", key: "unique_visitors" },
+                    { label: "New accounts", key: "new_accounts" },
+                    { label: "Project requests", key: "new_requests" },
+                    { label: "Status changes", key: "status_changes" },
+                    { label: "Deliverables", key: "deliverables" },
+                  ] as const).map((metric) => {
+                    const current = weeklyAnalytics.current[metric.key];
+                    const previous = weeklyAnalytics.previous[metric.key];
+                    const change = previous === 0
+                      ? null
+                      : Math.round(((current - previous) / previous) * 100);
+
+                    return (
+                      <article className="weekly-metric-card" key={metric.key}>
+                        <span>{metric.label}</span>
+                        <strong>{current.toLocaleString()}</strong>
+                        <div className="weekly-metric-comparison">
+                          <span>Previous week: {previous.toLocaleString()}</span>
+                          <span className={
+                            change === null
+                              ? "neutral"
+                              : change > 0
+                                ? "positive"
+                                : change < 0
+                                  ? "negative"
+                                  : "neutral"
+                          }>
+                            {change === null
+                              ? "No previous baseline"
+                              : `${change > 0 ? "+" : ""}${change}%`}
+                          </span>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+
+                <div className="analytics-daily-panel">
+                  <h4>Daily Activity</h4>
+                  {(() => {
+                    const maxValue = Math.max(
+                      1,
+                      ...weeklyAnalytics.daily.map((day) =>
+                        Math.max(day.visits, day.new_requests)
+                      )
+                    );
+
+                    return (
+                      <div className="analytics-daily-chart">
+                        {weeklyAnalytics.daily.map((day) => (
+                          <div className="analytics-daily-column" key={day.date}>
+                            <div className="analytics-daily-bars">
+                              <div
+                                className="analytics-daily-bar visits"
+                                style={{ height: `${(day.visits / maxValue) * 100}%` }}
+                                title={`Visits: ${day.visits}`}
+                              />
+                              <div
+                                className="analytics-daily-bar requests"
+                                style={{ height: `${(day.new_requests / maxValue) * 100}%` }}
+                                title={`Project requests: ${day.new_requests}`}
+                              />
+                            </div>
+                            <span>{day.date.slice(5)}</span>
+                            <small>{day.visits + day.new_requests}</small>
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  })()}
+                  <div className="analytics-chart-legend">
+                    <span><i className="visits" />Website visits</span>
+                    <span><i className="requests" />Project requests</span>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <p className="analytics-empty">Weekly analytics are not available yet.</p>
+            )}
+          </div>
+
+          <div className="analytics-panel audience-panel">
+            <div className="analytics-panel-heading">
+              <div>
+                <p className="eyebrow">VISITOR PROFILE</p>
+                <h3>Audience Insights</h3>
+              </div>
+            </div>
+
+            {audienceAnalytics ? (
+              <>
+                <div className="audience-summary-grid">
+                  <article>
+                    <span>New visitors</span>
+                    <strong>{audienceAnalytics.new_visitors.toLocaleString()}</strong>
+                  </article>
+                  <article>
+                    <span>Returning visitors</span>
+                    <strong>{audienceAnalytics.returning_visitors.toLocaleString()}</strong>
+                  </article>
+                </div>
+
+                <div className="audience-breakdown-grid">
+                  {([
+                    { title: "Countries", items: audienceAnalytics.countries },
+                    { title: "Cities", items: audienceAnalytics.cities },
+                    { title: "Traffic sources", items: audienceAnalytics.traffic_sources },
+                    { title: "Devices", items: audienceAnalytics.devices },
+                    { title: "Browsers", items: audienceAnalytics.browsers },
+                  ]).map((group) => (
+                    <article className="audience-breakdown-card" key={group.title}>
+                      <h4>{group.title}</h4>
+                      {group.items.length > 0 ? (
+                        group.items.slice(0, 6).map((item) => (
+                          <div className="audience-breakdown-row" key={item.name}>
+                            <span title={item.name}>{item.name}</span>
+                            <strong>{item.visits.toLocaleString()}</strong>
+                          </div>
+                        ))
+                      ) : (
+                        <p>No data yet</p>
+                      )}
+                    </article>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <p className="analytics-empty">
+                Audience data will appear when website visits are recorded.
+              </p>
+            )}
+          </div>
+        </section>
         <div className="projects-heading">
           <div>
             <p className="eyebrow">CLIENT OVERVIEW</p>
@@ -1535,6 +1768,324 @@ export default function AdminPage() {
 
           .upload-button {
             width: 100%;
+          }
+        }
+
+        /* WEBSITE ANALYTICS */
+
+        .analytics-section {
+          margin-bottom: 75px;
+        }
+
+        .analytics-section-heading,
+        .analytics-panel-heading {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 18px;
+        }
+
+        .analytics-section-heading {
+          margin-bottom: 22px;
+        }
+
+        .analytics-section-heading h2,
+        .analytics-panel-heading h3 {
+          margin: 7px 0 0;
+          color: #242521;
+          font-family: Manrope, sans-serif;
+          font-weight: 500;
+        }
+
+        .analytics-section-heading h2 {
+          font-size: 25px;
+        }
+
+        .analytics-panel-heading h3 {
+          font-size: 21px;
+        }
+
+        .analytics-period,
+        .analytics-date {
+          color: #77766f;
+          font-size: 11px;
+        }
+
+        .analytics-overview-grid {
+          display: grid;
+          grid-template-columns: repeat(5, minmax(0, 1fr));
+          gap: 12px;
+        }
+
+        .analytics-overview-card,
+        .weekly-metric-card,
+        .audience-summary-grid article,
+        .audience-breakdown-card {
+          min-width: 0;
+          padding: 19px;
+          border: 1px solid #dedbd3;
+          background: rgba(255,255,255,.38);
+        }
+
+        .analytics-overview-card span,
+        .weekly-metric-card > span,
+        .audience-summary-grid article > span {
+          display: block;
+          color: #77766f;
+          font-size: 11px;
+        }
+
+        .analytics-overview-card strong,
+        .weekly-metric-card > strong,
+        .audience-summary-grid article > strong {
+          display: block;
+          margin-top: 12px;
+          color: #242521;
+          font-family: Manrope, sans-serif;
+          font-size: 29px;
+          font-weight: 500;
+          letter-spacing: -.04em;
+        }
+
+        .analytics-panel {
+          margin-top: 22px;
+          padding: 27px;
+          border: 1px solid #dedbd3;
+          background: rgba(255,255,255,.38);
+        }
+
+        .analytics-panel-heading {
+          margin-bottom: 22px;
+        }
+
+        .weekly-metrics-grid {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 12px;
+        }
+
+        .weekly-metric-comparison {
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: space-between;
+          gap: 7px;
+          margin-top: 13px;
+          color: #77766f;
+          font-size: 10px;
+        }
+
+        .weekly-metric-comparison .positive {
+          color: #527b5b;
+        }
+
+        .weekly-metric-comparison .negative {
+          color: #a45e51;
+        }
+
+        .weekly-metric-comparison .neutral {
+          color: #77766f;
+        }
+
+        .analytics-daily-panel {
+          margin-top: 28px;
+          padding-top: 23px;
+          border-top: 1px solid #dedbd3;
+        }
+
+        .analytics-daily-panel h4,
+        .audience-breakdown-card h4 {
+          margin: 0 0 20px;
+          color: #242521;
+          font-size: 14px;
+          font-weight: 500;
+        }
+
+        .analytics-daily-chart {
+          display: grid;
+          grid-template-columns: repeat(7, minmax(0, 1fr));
+          gap: 12px;
+          min-height: 155px;
+        }
+
+        .analytics-daily-column {
+          display: flex;
+          min-width: 0;
+          flex-direction: column;
+          align-items: center;
+          justify-content: flex-end;
+          gap: 8px;
+          color: #77766f;
+          font-size: 10px;
+        }
+
+        .analytics-daily-bars {
+          display: flex;
+          width: 100%;
+          height: 105px;
+          align-items: flex-end;
+          justify-content: center;
+          gap: 4px;
+          border-bottom: 1px solid #dedbd3;
+        }
+
+        .analytics-daily-bar {
+          width: min(18px, 38%);
+          border-radius: 3px 3px 0 0;
+        }
+
+        .analytics-daily-bar.visits,
+        .analytics-chart-legend i.visits {
+          background: #b69b70;
+        }
+
+        .analytics-daily-bar.requests,
+        .analytics-chart-legend i.requests {
+          background: #242521;
+        }
+
+        .analytics-daily-column small {
+          font-size: 9px;
+        }
+
+        .analytics-chart-legend {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 18px;
+          margin-top: 18px;
+          color: #77766f;
+          font-size: 10px;
+        }
+
+        .analytics-chart-legend span {
+          display: inline-flex;
+          align-items: center;
+          gap: 7px;
+        }
+
+        .analytics-chart-legend i {
+          width: 8px;
+          height: 8px;
+          border-radius: 2px;
+        }
+
+        .audience-summary-grid {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 12px;
+        }
+
+        .audience-breakdown-grid {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 12px;
+          margin-top: 14px;
+        }
+
+        .audience-breakdown-card h4 {
+          margin-bottom: 14px;
+        }
+
+        .audience-breakdown-row {
+          display: flex;
+          justify-content: space-between;
+          gap: 10px;
+          padding: 9px 0;
+          border-top: 1px solid #dedbd3;
+          color: #77766f;
+          font-size: 11px;
+        }
+
+        .audience-breakdown-row span {
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+
+        .audience-breakdown-row strong {
+          color: #242521;
+          font-weight: 500;
+        }
+
+        .audience-breakdown-card > p,
+        .analytics-empty {
+          color: #77766f;
+          font-size: 12px;
+          line-height: 1.7;
+        }
+
+        @media (max-width: 1000px) {
+          .analytics-overview-grid {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+          }
+
+          .audience-breakdown-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+        }
+
+        @media (max-width: 800px) {
+          .weekly-metrics-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+        }
+
+        @media (max-width: 500px) {
+          .analytics-section-heading,
+          .analytics-panel-heading {
+            align-items: flex-start;
+            flex-direction: column;
+            gap: 8px;
+          }
+
+          .analytics-overview-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 9px;
+          }
+
+          .analytics-overview-card,
+          .weekly-metric-card,
+          .audience-summary-grid article {
+            padding: 14px;
+          }
+
+          .analytics-overview-card strong,
+          .weekly-metric-card > strong,
+          .audience-summary-grid article > strong {
+            font-size: 23px;
+          }
+
+          .analytics-panel {
+            padding: 17px;
+          }
+
+          .weekly-metrics-grid {
+            gap: 8px;
+          }
+
+          .weekly-metric-comparison {
+            flex-direction: column;
+            font-size: 9px;
+          }
+
+          .analytics-daily-chart {
+            gap: 5px;
+            min-height: 135px;
+          }
+
+          .analytics-daily-bars {
+            height: 85px;
+          }
+
+          .analytics-daily-column {
+            font-size: 8px;
+          }
+
+          .audience-breakdown-grid {
+            grid-template-columns: 1fr;
+          }
+
+          .audience-summary-grid {
+            gap: 8px;
           }
         }
       `}</style>

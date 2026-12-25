@@ -1,0 +1,588 @@
+
+.project-submission {
+  --submission-bg: #f5f4f0;
+  --submission-dark: #242521;
+  --submission-gold: #b69b70;
+  --submission-muted: #77766f;
+  --submission-line: #dedbd3;
+  min-height: 100vh;
+  background: var(--submission-bg);
+  color: var(--submission-dark);
+  padding-bottom: calc(36px + env(safe-area-inset-bottom));
+  font-family: "DM Sans", "Noto Sans Arabic", sans-serif;
+}
+
+.submission-topbar {
+  min-height: 66px;
+  padding: 0 5%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--submission-line);
+}
+
+.submission-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  padding: 10px 0;
+  background: transparent;
+  color: var(--submission-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.submission-back:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.submission-back span {
+  font-size: 18px;
+}
+
+.submission-brand {
+  font-family: "Manrope", sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 2px;
+}
+
+.submission-container {
+  width: min(900px, 90%);
+  margin: 0 auto;
+}
+
+.submission-heading {
+  padding: 58px 0 38px;
+  border-bottom: 1px solid var(--submission-line);
+}
+
+.submission-eyebrow {
+  color: var(--submission-gold);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+
+.submission-heading h1 {
+  margin: 15px 0 10px;
+  font-family: "Manrope", sans-serif;
+  font-size: clamp(34px, 6vw, 58px);
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -2px;
+}
+
+.submission-heading p {
+  margin: 0;
+  color: var(--submission-muted);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.submission-form {
+  padding-top: 10px;
+}
+
+.submission-section {
+  padding: 30px 0;
+  border-bottom: 1px solid var(--submission-line);
+}
+
+.submission-section h2 {
+  margin: 0 0 22px;
+  font-family: "Manrope", sans-serif;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 1.3px;
+}
+
+.submission-section label {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  color: var(--submission-dark);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.submission-section label > span {
+  color: #a47d4e;
+}
+
+.submission-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.submission-full-width {
+  grid-column: 1 / -1;
+}
+
+.submission-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  padding: 12px 13px;
+  border: 1px solid var(--submission-line);
+  border-radius: 0;
+  outline: none;
+  background: rgba(255, 255, 255, 0.58);
+  color: var(--submission-dark);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 400;
+  transition: border-color 160ms ease, background 160ms ease;
+}
+
+.submission-input:focus {
+  border-color: var(--submission-gold);
+  background: #fff;
+}
+
+.submission-input::placeholder {
+  color: #aaa69d;
+}
+
+textarea.submission-input {
+  min-height: 140px;
+  resize: vertical;
+  line-height: 1.6;
+}
+
+.submission-hint {
+  margin: -12px 0 18px;
+  color: var(--submission-muted);
+  font-size: 12px;
+}
+
+.submission-services {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.submission-service {
+  min-height: 58px;
+  box-sizing: border-box;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center;
+  gap: 12px !important;
+  padding: 13px;
+  border: 1px solid var(--submission-line);
+  background: rgba(255, 255, 255, 0.42);
+  cursor: pointer;
+  transition: border-color 160ms ease, background 160ms ease;
+}
+
+.submission-service.selected {
+  border-color: var(--submission-gold);
+  background: rgba(182, 155, 112, 0.1);
+}
+
+.submission-service input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.submission-service-check {
+  width: 19px;
+  height: 19px;
+  flex: 0 0 19px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #c9c3b8;
+  color: #fff !important;
+  font-size: 12px;
+}
+
+.submission-service.selected .submission-service-check {
+  border-color: var(--submission-gold);
+  background: var(--submission-gold);
+}
+
+.submission-upload-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.submission-upload-card {
+  padding: 20px;
+  border: 1px solid var(--submission-line);
+  background: rgba(255, 255, 255, 0.4);
+}
+
+.submission-upload-card strong {
+  font-size: 13px;
+}
+
+.submission-upload-card p {
+  min-height: 18px;
+  margin: 8px 0 18px;
+  color: var(--submission-muted);
+  font-size: 11px;
+}
+
+.submission-file-button {
+  display: inline-flex !important;
+  width: fit-content;
+  min-height: 36px;
+  justify-content: center;
+  align-items: center;
+  padding: 0 14px;
+  border: 1px solid var(--submission-gold);
+  color: var(--submission-dark);
+  font-size: 11px !important;
+  cursor: pointer;
+}
+
+.submission-file-button input {
+  display: none;
+}
+
+.submission-file-rules,
+.submission-no-files,
+.submission-total {
+  color: var(--submission-muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.submission-file-rules {
+  margin: 16px 0 10px;
+}
+
+.submission-no-files {
+  margin: 0;
+}
+
+.submission-file-list {
+  border-top: 1px solid var(--submission-line);
+}
+
+.submission-file-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--submission-line);
+}
+
+.submission-file-row > div {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.submission-file-row strong {
+  overflow-wrap: anywhere;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.submission-file-row small {
+  color: var(--submission-muted);
+  font-size: 10px;
+}
+
+.submission-file-row button {
+  flex: 0 0 auto;
+  padding: 5px 0;
+  border: 0;
+  background: transparent;
+  color: #9a684f;
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.submission-total {
+  margin-bottom: 0;
+  text-align: end;
+}
+
+.submission-error {
+  margin-top: 22px;
+  padding: 13px 15px;
+  border: 1px solid #d8b8ad;
+  background: #fbf3f0;
+  color: #8b493a;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.submission-submit {
+  width: 100%;
+  min-height: 54px;
+  margin-top: 28px;
+  padding: 0 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border: 0;
+  background: var(--submission-dark);
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 160ms ease;
+}
+
+.submission-submit:hover {
+  background: #3a3b35;
+}
+
+.submission-submit:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.submission-submit span {
+  font-size: 18px;
+}
+
+.submission-success {
+  margin: 50px 0;
+  padding: 45px 25px;
+  border: 1px solid var(--submission-line);
+  background: rgba(255, 255, 255, 0.5);
+  text-align: center;
+}
+
+.submission-success-mark {
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 20px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(182, 155, 112, 0.18);
+  color: #8c704b;
+  font-size: 23px;
+}
+
+.submission-success h2 {
+  margin: 0 0 10px;
+  font-family: "Manrope", sans-serif;
+  font-size: 22px;
+}
+
+.submission-success p {
+  margin: 0;
+  color: var(--submission-muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.project-submission[dir="rtl"] .submission-heading h1,
+.project-submission[dir="rtl"] .submission-heading p {
+  letter-spacing: 0;
+}
+
+.project-submission[dir="rtl"] .submission-section h2 {
+  letter-spacing: 0;
+}
+
+@media (max-width: 620px) {
+  .submission-container {
+    width: 90%;
+  }
+
+  .submission-heading {
+    padding: 40px 0 28px;
+  }
+
+  .submission-grid,
+  .submission-services,
+  .submission-upload-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .submission-section {
+    padding: 25px 0;
+  }
+
+  .submission-upload-card p {
+    min-height: 0;
+  }
+
+  .submission-heading h1 {
+    letter-spacing: -1px;
+  }
+}
+
+@media (max-width: 360px) {
+  .submission-topbar {
+    padding: 0 4%;
+  }
+
+  .submission-heading h1 {
+    font-size: 32px;
+  }
+
+  .submission-file-row {
+    align-items: flex-start;
+  }
+}
+
+
+/* SUBMISSION HEADER LOGO SIZE */
+.project-submission .submission-brand {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 76px;
+  height: 54px;
+  flex: 0 0 76px;
+  overflow: hidden;
+}
+
+.project-submission .submission-brand img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  object-fit: contain;
+}
+
+/* SUBMISSION SERVICE OPTIONS - MATCH JSX CLASS NAMES */
+.project-submission .submission-service-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.project-submission .submission-service-option {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  min-height: 58px;
+  margin: 0;
+  padding: 13px;
+  border: 1px solid var(--submission-line);
+  background: rgba(255, 255, 255, 0.42);
+  color: var(--submission-dark);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+  transition: border-color 160ms ease, background 160ms ease;
+}
+
+.project-submission .submission-service-option.selected {
+  border-color: var(--submission-gold);
+  background: rgba(182, 155, 112, 0.1);
+}
+
+.project-submission .submission-service-option input[type="checkbox"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.project-submission .submission-service-option .submission-service-check {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  flex: 0 0 19px;
+  margin: 0;
+  border: 1px solid #c9c3b8;
+  color: #fff;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.project-submission .submission-service-option.selected .submission-service-check {
+  border-color: var(--submission-gold);
+  background: var(--submission-gold);
+}
+
+.project-submission .submission-service-option .submission-service-label {
+  display: block;
+  min-width: 0;
+  margin: 0;
+  color: var(--submission-dark);
+  line-height: 1.45;
+}
+
+.project-submission .submission-service-option:focus-within {
+  outline: 2px solid var(--submission-gold);
+  outline-offset: 3px;
+}
+
+.project-submission[dir="rtl"] .submission-service-option {
+  text-align: right;
+}
+
+@media (max-width: 620px) {
+  .project-submission .submission-service-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .project-submission .submission-brand {
+    width: 66px;
+    height: 48px;
+    flex-basis: 66px;
+  }
+}
+/* SUBMISSION LANGUAGE SELECTOR */
+.project-submission .submission-topbar .shared-language-select {
+  min-width: 68px;
+  height: 36px;
+  padding: 0 28px 0 11px;
+  border: 1px solid var(--submission-line);
+  border-radius: 0;
+  outline: none;
+  appearance: none;
+  -webkit-appearance: none;
+  background-color: transparent;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23b69b70' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+  color: var(--submission-dark);
+  font-family: "DM Sans", sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.project-submission .submission-topbar .shared-language-select:hover,
+.project-submission .submission-topbar .shared-language-select:focus {
+  border-color: var(--submission-gold);
+  background-color: rgba(182, 155, 112, 0.08);
+}
+
+.project-submission .submission-topbar .shared-language-select option {
+  background: #f5f4f0;
+  color: #242521;
+}
+
+.project-submission[dir="rtl"] .submission-topbar .shared-language-select {
+  padding: 0 11px 0 28px;
+  background-position: left 9px center;
+}

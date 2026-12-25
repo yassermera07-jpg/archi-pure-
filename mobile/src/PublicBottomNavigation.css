@@ -1,0 +1,89 @@
+
+.shared-bottom-nav {
+  display: none;
+}
+
+@media (max-width: 680px) {
+  .shared-bottom-nav {
+    position: fixed;
+    z-index: 100;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-items: stretch;
+    min-height: calc(66px + env(safe-area-inset-bottom));
+    padding: 5px 4px calc(5px + env(safe-area-inset-bottom));
+    background: rgba(250, 249, 246, 0.97);
+    border-top: 1px solid #dedbd3;
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-sizing: border-box;
+  }
+
+  .shared-bottom-nav-item {
+    min-width: 0;
+    height: 52px;
+    padding: 4px 1px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: #77766f;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    cursor: pointer;
+    font-family: "DM Sans", "Noto Sans Arabic", sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .shared-bottom-nav-item.active {
+    color: #242521;
+  }
+
+  .shared-bottom-nav-item:focus-visible {
+    outline: 2px solid #b69b70;
+    outline-offset: -2px;
+  }
+
+  .shared-bottom-nav-icon {
+    height: 23px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: "DM Sans", sans-serif;
+    font-size: 21px;
+    font-weight: 500;
+    line-height: 1;
+  }
+
+  .shared-bottom-nav-label {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 9px;
+    font-weight: 500;
+    line-height: 1.2;
+  }
+
+  .shared-bottom-nav-item.active .shared-bottom-nav-label {
+    font-weight: 700;
+  }
+}
+
+@media (max-width: 390px) {
+  .shared-bottom-nav-label {
+    font-size: 8px;
+  }
+}
+
+@media (max-width: 360px) {
+  .shared-bottom-nav-label {
+    font-size: 7px;
+  }
+}

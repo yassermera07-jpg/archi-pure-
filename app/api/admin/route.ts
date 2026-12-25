@@ -1,4 +1,4 @@
-
+﻿
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { Resend } from "resend";
@@ -545,9 +545,56 @@ async function getAdmin(request: Request) {
       );
     }
 
+    const dateParts = new Intl.DateTimeFormat("en-US", {
+      timeZone: "Africa/Algiers",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(new Date());
+
+    const year = Number(dateParts.find((part) => part.type === "year")?.value);
+    const month = Number(dateParts.find((part) => part.type === "month")?.value);
+    const day = Number(dateParts.find((part) => part.type === "day")?.value);
+
+    const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+    const mondayOffset = (weekday + 6) % 7;
+
+    const weekStart = new Date(
+      Date.UTC(year, month - 1, day - mondayOffset)
+    ).toISOString().slice(0, 10);
+
+    const [
+      { data: analyticsData, error: analyticsError },
+      { data: weeklyData, error: weeklyError },
+      { data: audienceData, error: audienceError },
+    ] = await Promise.all([
+      supabase.rpc("get_archi_pure_analytics"),
+      supabase.rpc("get_archi_pure_weekly_analytics", {
+        p_week_start: weekStart,
+      }),
+      supabase.rpc("get_archi_pure_audience_analytics", {
+        p_week_start: weekStart,
+      }),
+    ]);
+
+    if (analyticsError) {
+      console.error("Analytics loading error:", analyticsError);
+    }
+
+    if (weeklyError) {
+      console.error("Weekly analytics loading error:", weeklyError);
+    }
+
+    if (audienceError) {
+      console.error("Audience analytics loading error:", audienceError);
+    }
+
     return NextResponse.json({
       success: true,
       projects,
+      analytics: analyticsData?.[0] ?? null,
+      weeklyAnalytics: weeklyData ?? null,
+      audienceAnalytics: audienceData ?? null,
     });
   } catch (error) {
     console.error("Admin GET error:", error);

@@ -1,4 +1,4 @@
-
+﻿
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
@@ -373,6 +373,33 @@ useEffect(() => {
   const [isAdmin, setIsAdmin] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
   const [portalReady, setPortalReady] = useState(false);
+  useEffect(() => {
+    if (
+      window.location.hostname === "localhost" ||
+      window.location.hostname === "127.0.0.1"
+    ) return;
+
+    const sessionKey = "archipure-analytics-visit-sent";
+    if (sessionStorage.getItem(sessionKey)) return;
+
+    let visitorId = localStorage.getItem("archipure-visitor-id");
+
+    if (!visitorId) {
+      visitorId = crypto.randomUUID();
+      localStorage.setItem("archipure-visitor-id", visitorId);
+    }
+
+    sessionStorage.setItem(sessionKey, "1");
+
+    fetch("/api/analytics", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ visitorId }),
+      keepalive: true,
+    }).catch(() => {
+      sessionStorage.removeItem(sessionKey);
+    });
+  }, []);
 
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [activeImageIndex, setActiveImageIndex] = useState<number | null>(null);
@@ -397,6 +424,8 @@ useEffect(() => {
     competitions: 0,
     animations: 0,
   });
+
+  const [previewVisible, setPreviewVisible] = useState(true);
 
   useEffect(() => {
     setPortalReady(true);
@@ -469,17 +498,30 @@ useEffect(() => {
   }, []);
 
   useEffect(() => {
+    let changeTimeout: number | undefined;
+
     const interval = window.setInterval(() => {
-      setPreviewIndices((current) => ({
-        exterior: (current.exterior + 1) % exteriorImages.length,
-        interior: (current.interior + 1) % interiorImages.length,
-        competitions:
-          (current.competitions + 1) % competitionImages.length,
-        animations: (current.animations + 1) % animations.length,
-      }));
+      setPreviewVisible(false);
+
+      changeTimeout = window.setTimeout(() => {
+        setPreviewIndices((current) => ({
+          exterior: (current.exterior + 1) % exteriorImages.length,
+          interior: (current.interior + 1) % interiorImages.length,
+          competitions:
+            (current.competitions + 1) % competitionImages.length,
+          animations: (current.animations + 1) % animations.length,
+        }));
+
+        setPreviewVisible(true);
+      }, 700);
     }, 10000);
 
-    return () => window.clearInterval(interval);
+    return () => {
+      window.clearInterval(interval);
+      if (changeTimeout !== undefined) {
+        window.clearTimeout(changeTimeout);
+      }
+    };
   }, []);
 
   useEffect(() => {
@@ -959,7 +1001,7 @@ useEffect(() => {
               >
                 <div className="portfolio-option-image">
                   <img
-                    key={`${category.id}-${previewIndex}`}
+                    className={previewVisible ? "preview-visible" : "preview-hidden"}
                     src={previewUrl}
                     alt={category.title}
                     loading="eager"
@@ -1461,9 +1503,18 @@ useEffect(() => {
           object-fit: cover;
           animation: thumbnailFade 1.4s cubic-bezier(0.22, 1, 0.36, 1) both;
           transition:
+            opacity 700ms ease,
             transform 1.4s cubic-bezier(0.2, 0.7, 0.2, 1),
             filter 1.1s ease;
           will-change: transform, opacity;
+        }
+
+        .portfolio-option-image > img.preview-hidden {
+          opacity: 0;
+        }
+
+        .portfolio-option-image > img.preview-visible {
+          opacity: 1;
         }
 
         .portfolio-option:hover .portfolio-option-image > img {
