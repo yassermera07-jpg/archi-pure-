@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import ProjectChat from "../dashboard/ProjectChat";
+import PortfolioManager from "./PortfolioManager";
 import NotificationsBell from "../components/NotificationsBell";
 import ProjectActivityTimeline from "../components/ProjectActivityTimeline";
 import { useEffect, useState } from "react";
@@ -731,6 +732,8 @@ export default function AdminPage() {
             )}
           </div>
         </section>
+        <PortfolioManager />
+
         <div className="projects-heading">
           <div>
             <p className="eyebrow">CLIENT OVERVIEW</p>

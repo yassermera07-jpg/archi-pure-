@@ -20,6 +20,13 @@ type Category = {
   type: "images" | "videos";
 };
 
+type AnimationItem = {
+  id: string;
+  titleKey: "animationOne" | "animationTwo";
+  videoId: string;
+  title?: string;
+};
+
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
@@ -333,7 +340,7 @@ const competitionImages = [
   "15.jpg",
 ];
 
-const animations = [
+const animations: AnimationItem[] = [
   {
     id: "01",
     titleKey: "animationOne" as const,
@@ -427,9 +434,144 @@ useEffect(() => {
 
   const [previewVisible, setPreviewVisible] = useState(true);
 
+  const [galleryData, setGalleryData] = useState({
+    exterior: exteriorImages,
+    interior: interiorImages,
+    competitions: competitionImages,
+  });
+
+  const [galleryAnimations, setGalleryAnimations] =
+    useState<AnimationItem[]>(animations);
+
   useEffect(() => {
     setPortalReady(true);
   }, []);
+
+  useEffect(() => {
+    let mounted = true;
+
+    async function loadSharedPortfolio() {
+      const { data: projects, error: projectsError } = await supabase
+        .from("portfolio_projects")
+        .select("id, category, title")
+        .eq("published", true)
+        .order("sort_order", { ascending: true });
+
+      if (projectsError) {
+        console.error("Portfolio projects loading error:", projectsError);
+        return;
+      }
+
+      if (!mounted || !projects) return;
+
+      const projectIds = projects.map((project) => project.id);
+
+      let media: any[] = [];
+
+      if (projectIds.length > 0) {
+        const { data, error } = await supabase
+          .from("portfolio_media")
+          .select(
+            "id, project_id, media_type, storage_path, external_url, sort_order"
+          )
+          .in("project_id", projectIds)
+          .order("sort_order", { ascending: true });
+
+        if (error) {
+          console.error("Portfolio media loading error:", error);
+          return;
+        }
+
+        media = data || [];
+      }
+
+      if (!mounted) return;
+
+      const nextImages = {
+        exterior: [...exteriorImages],
+        interior: [...interiorImages],
+        competitions: [...competitionImages],
+      };
+
+      const nextAnimations: AnimationItem[] = [...animations];
+
+      for (const project of projects) {
+        const projectMedia = media.filter(
+          (item) => item.project_id === project.id
+        );
+
+        const titleValue = project.title as
+          | string
+          | Record<string, string>
+          | null;
+
+        const localizedTitle =
+          typeof titleValue === "string"
+            ? titleValue
+            : titleValue?.[language] ||
+              titleValue?.en ||
+              titleValue?.fr ||
+              "Architecture animation";
+
+        for (const item of projectMedia) {
+          if (
+            project.category === "animations" &&
+            item.media_type === "video" &&
+            item.external_url
+          ) {
+            const match = item.external_url.match(
+              /(?:youtube\.com\/.*[?&]v=|youtu\.be\/|youtube-nocookie\.com\/embed\/)([A-Za-z0-9_-]{11})/
+            );
+
+            const videoId =
+              match?.[1] ||
+              (item.external_url.length === 11
+                ? item.external_url
+                : null);
+
+            if (videoId) {
+              nextAnimations.push({
+                id: String(nextAnimations.length + 1).padStart(2, "0"),
+                titleKey: "animationOne",
+                videoId,
+                title: localizedTitle,
+              });
+            }
+          }
+
+          if (
+            item.media_type === "image" &&
+            item.storage_path &&
+            (
+              project.category === "exterior" ||
+              project.category === "interior" ||
+              project.category === "competitions"
+            )
+          ) {
+            const { data } = supabase.storage
+              .from("portfolio-images")
+              .getPublicUrl(item.storage_path);
+
+            const category =
+              project.category as keyof typeof nextImages;
+
+            nextImages[category].push(data.publicUrl);
+          }
+        }
+      }
+
+      if (!mounted) return;
+
+      setGalleryData(nextImages);
+      setGalleryAnimations(nextAnimations);
+    }
+
+    void loadSharedPortfolio();
+
+    return () => {
+      mounted = false;
+    };
+  }, [language]);
 
   useEffect(() => {
     const savedLanguage = localStorage.getItem("archviz-language");
@@ -505,11 +647,12 @@ useEffect(() => {
 
       changeTimeout = window.setTimeout(() => {
         setPreviewIndices((current) => ({
-          exterior: (current.exterior + 1) % exteriorImages.length,
-          interior: (current.interior + 1) % interiorImages.length,
+          exterior: (current.exterior + 1) % galleryData.exterior.length,
+          interior: (current.interior + 1) % galleryData.interior.length,
           competitions:
-            (current.competitions + 1) % competitionImages.length,
-          animations: (current.animations + 1) % animations.length,
+            (current.competitions + 1) % galleryData.competitions.length,
+          animations:
+            (current.animations + 1) % galleryAnimations.length,
         }));
 
         setPreviewVisible(true);
@@ -522,7 +665,7 @@ useEffect(() => {
         window.clearTimeout(changeTimeout);
       }
     };
-  }, []);
+  }, [galleryData, galleryAnimations]);
 
   useEffect(() => {
     if (!activeCategory) return;
@@ -546,7 +689,7 @@ useEffect(() => {
       title: t.exterior,
       description: t.exteriorDescription,
       folder: "exterior-renders",
-      images: exteriorImages,
+      images: galleryData.exterior,
       number: "01",
       type: "images",
     },
@@ -555,7 +698,7 @@ useEffect(() => {
       title: t.interior,
       description: t.interiorDescription,
       folder: "interior-renders",
-      images: interiorImages,
+      images: galleryData.interior,
       number: "02",
       type: "images",
     },
@@ -564,7 +707,7 @@ useEffect(() => {
       title: t.competitions,
       description: t.competitionsDescription,
       folder: "national-competitions",
-      images: competitionImages,
+      images: galleryData.competitions,
       number: "03",
       type: "images",
     },
@@ -590,6 +733,8 @@ useEffect(() => {
       : null;
 
   function getImageUrl(folder: string, image: string) {
+    if (/^https?:\/\//i.test(image)) return image;
+
     return `/projects-watermarked/${folder}/${encodeURIComponent(image)}`;
   }
 
@@ -982,7 +1127,7 @@ useEffect(() => {
 
             const previewVideo =
               category.type === "videos"
-                ? animations[previewIndex % animations.length]
+                ? galleryAnimations[previewIndex % galleryAnimations.length]
                 : null;
 
             const previewUrl = previewImage
@@ -1101,7 +1246,7 @@ useEffect(() => {
               </div>
             ) : (
               <div className="gallery-video-grid">
-                {animations.map((animation) => (
+                {galleryAnimations.map((animation) => (
                   <article className="gallery-video-card" key={animation.id}>
                     <div className="gallery-video-frame">
                       <iframe
@@ -1119,7 +1264,7 @@ useEffect(() => {
                       <span>
                         {t.videoLabel} · {animation.id}
                       </span>
-                      <h3>{t[animation.titleKey]}</h3>
+                      <h3>{animation.title || t[animation.titleKey]}</h3>
                     </div>
                   </article>
                 ))}

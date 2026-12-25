@@ -1,6 +1,7 @@
 ﻿import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import type { CSSProperties } from "react";
+import { supabase } from "./supabase";
 import "./PublicSite.css";
 import "./PublicBottomNavigation.css";
 
@@ -489,23 +490,145 @@ export default function PublicSite({
 } | null>(null);
   const [featuredOffset, setFeaturedOffset] = useState(0);
   const [featuredVisible, setFeaturedVisible] = useState(true);
+  const [galleryProjects, setGalleryProjects] = useState<Project[]>(projects);
+  const [galleryAnimations, setGalleryAnimations] = useState<
+    Array<{ id: string; title: string; videoId: string }>
+  >(animations);
 
   useEffect(() => {
+    let cancelled = false;
+
+    const loadSharedPortfolio = async () => {
+      const { data: projectRows, error: projectError } = await supabase
+        .from("portfolio_projects")
+        .select("id, category, title")
+        .eq("published", true)
+        .order("sort_order", { ascending: true });
+
+      if (cancelled || projectError || !projectRows?.length) return;
+
+      const projectIds = projectRows.map((project) => project.id);
+
+      const { data: mediaRows, error: mediaError } = await supabase
+        .from("portfolio_media")
+        .select("id, project_id, media_type, storage_path, external_url, alt_text, sort_order")
+        .in("project_id", projectIds)
+        .order("sort_order", { ascending: true });
+
+      if (cancelled || mediaError || !mediaRows) return;
+
+      const localizedText = (value: unknown, fallback: string): string => {
+        if (typeof value === "string") return value;
+
+        if (value && typeof value === "object") {
+          const translations = value as Record<string, unknown>;
+          const selected =
+            translations[language] ??
+            translations.en ??
+            translations.fr ??
+            translations.ar;
+
+          if (typeof selected === "string") return selected;
+        }
+
+        return fallback;
+      };
+
+      const nextProjects = [...projects];
+      const nextAnimations = [...animations];
+
+      for (const media of mediaRows) {
+        const project = projectRows.find(
+          (item) => item.id === media.project_id,
+        );
+
+        if (!project) continue;
+
+        const title = localizedText(project.title, "Archi Pure Project");
+
+        if (
+          project.category === "animations" &&
+          media.media_type === "video" &&
+          media.external_url
+        ) {
+          const match = media.external_url.match(
+            /(?:youtube\.com\/.*[?&]v=|youtu\.be\/|youtube-nocookie\.com\/embed\/|youtube\.com\/shorts\/)([A-Za-z0-9_-]{11})/,
+          );
+
+          const videoId =
+            match?.[1] ??
+            (/^[A-Za-z0-9_-]{11}$/.test(media.external_url)
+              ? media.external_url
+              : null);
+
+          if (videoId) {
+            nextAnimations.push({
+              id: `portfolio-${media.id}`,
+              title,
+              videoId,
+            });
+          }
+
+          continue;
+        }
+
+        if (
+          media.media_type === "image" &&
+          media.storage_path &&
+          ["interior", "exterior", "competitions"].includes(project.category)
+        ) {
+          const { data } = supabase.storage
+            .from("portfolio-images")
+            .getPublicUrl(media.storage_path);
+
+          nextProjects.push({
+            id: `portfolio-${media.id}`,
+            src: data.publicUrl,
+            category: project.category as Project["category"],
+            alt: localizedText(media.alt_text, title),
+          });
+        }
+      }
+
+      if (!cancelled) {
+        setGalleryProjects(nextProjects);
+        setGalleryAnimations(nextAnimations);
+      }
+    };
+
+    void loadSharedPortfolio();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [language]);
+
+  useEffect(() => {
+    let changeTimeout: number | undefined;
+
     const interval = window.setInterval(() => {
       setFeaturedVisible(false);
 
-      window.setTimeout(() => {
-        setFeaturedOffset((current) => (current + 1) % projects.length);
+      changeTimeout = window.setTimeout(() => {
+        setFeaturedOffset(
+          (current) => (current + 1) % galleryProjects.length,
+        );
         setFeaturedVisible(true);
       }, 700);
     }, 6000);
 
-    return () => window.clearInterval(interval);
-  }, []);
+    return () => {
+      window.clearInterval(interval);
+      if (changeTimeout !== undefined) {
+        window.clearTimeout(changeTimeout);
+      }
+    };
+  }, [galleryProjects.length]);
 
   const featuredProjects = Array.from(
-    { length: Math.min(3, projects.length) },
-    (_, index) => projects[(featuredOffset + index) % projects.length]
+    { length: Math.min(3, galleryProjects.length) },
+    (_, index) =>
+      galleryProjects[(featuredOffset + index) % galleryProjects.length],
   );
 
   const currentPage = page ?? internalPage;
@@ -525,7 +648,7 @@ export default function PublicSite({
   };
 
   const openProjectImage = (image: Project, category: ProjectCategory) => {
-    const categoryImages = projects.filter(
+    const categoryImages = galleryProjects.filter(
       (project) => project.category === category,
     );
 
@@ -804,12 +927,12 @@ export default function PublicSite({
       <section className="public-project-accordions">
         {categoryOrder.map((category, index) => {
           const isOpen = openCategory === category;
-          const categoryProjects = projects.filter(
+          const categoryProjects = galleryProjects.filter(
             (project) => project.category === category,
           );
           const count =
             category === "animations"
-              ? animations.length
+              ? galleryAnimations.length
               : categoryProjects.length;
 
           return (
@@ -858,7 +981,7 @@ export default function PublicSite({
                 <div className="public-project-accordion-content">
                   {category === "animations" ? (
                     <div className="public-animation-grid">
-                      {animations.map((animation) => (
+                      {galleryAnimations.map((animation) => (
                         <article
                           className="public-animation-card"
                           key={animation.id}

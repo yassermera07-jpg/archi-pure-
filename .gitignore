@@ -39,3 +39,24 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Android / Capacitor generated files
+**/.gradle/
+**/build/
+**/local.properties
+**/.idea/
+**/captures/
+**/.externalNativeBuild/
+**/.cxx/
+
+# Local backups and temporary files
+*.backup
+*.bak
+*.before-*
+*.tsbuildinfo
+
+# Generated mobile web assets
+/www/
+
+# Timestamped backup files
+*.bak-*

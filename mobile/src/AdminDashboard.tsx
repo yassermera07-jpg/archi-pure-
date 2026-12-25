@@ -10,6 +10,7 @@ import {
 } from "react";
 import { supabase } from "./supabase";
 import NotificationsBell from "./NotificationsBell";
+import MobilePortfolioManager from "./MobilePortfolioManager";
 import "./AdminDashboard.css";
 import "./PublicSite.css";
 
@@ -1346,7 +1347,9 @@ function AdminDashboard({
                   <p className="admin-audience-empty">{t.noAudienceData}</p>
                 )}
               </div>
-            </section><section className="admin-project-section">
+            </section><MobilePortfolioManager language={language} />
+
+            <section className="admin-project-section">
               <div className="admin-section-heading">
                 <div>
                   <span className="admin-eyebrow">{t.overview}</span>

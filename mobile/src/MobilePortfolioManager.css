@@ -1,0 +1,173 @@
+﻿.mobile-portfolio-manager {
+  margin: 22px 0;
+  padding: 24px;
+  background: #fff;
+  border: 1px solid #dedbd3;
+  border-radius: 12px;
+  color: #242521;
+}
+
+.mobile-portfolio-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.mobile-portfolio-heading h2 {
+  margin: 7px 0;
+  font-size: 21px;
+  font-weight: 500;
+}
+
+.mobile-portfolio-heading p,
+.mobile-portfolio-form small {
+  color: #77766f;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.mobile-portfolio-toggle,
+.mobile-portfolio-publish {
+  border: 1px solid #242521;
+  border-radius: 5px;
+  background: #242521;
+  color: #fff;
+  padding: 11px 16px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.mobile-portfolio-form {
+  display: grid;
+  gap: 17px;
+  margin-top: 22px;
+  padding-top: 20px;
+  border-top: 1px solid #dedbd3;
+}
+
+.mobile-portfolio-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.mobile-portfolio-form label {
+  display: grid;
+  gap: 8px;
+  color: #55544e;
+  font-size: 12px;
+}
+
+.mobile-portfolio-form input,
+.mobile-portfolio-form select,
+.mobile-portfolio-form textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid #dedbd3;
+  border-radius: 5px;
+  background: #f5f4f0;
+  color: #242521;
+  font: inherit;
+  font-size: 13px;
+}
+
+.mobile-portfolio-form textarea {
+  min-height: 76px;
+  resize: vertical;
+}
+
+.mobile-portfolio-publish {
+  justify-self: start;
+  min-width: 160px;
+  background: #b69b70;
+  border-color: #b69b70;
+  color: #fff;
+}
+
+.mobile-portfolio-publish:disabled {
+  opacity: .6;
+  cursor: wait;
+}
+
+.mobile-portfolio-success,
+.mobile-portfolio-error {
+  margin: 0;
+  font-size: 13px;
+}
+
+.mobile-portfolio-success {
+  color: #287447;
+}
+
+.mobile-portfolio-error {
+  color: #b33b32;
+}
+
+@media (max-width: 680px) {
+  .mobile-portfolio-manager {
+    padding: 17px;
+  }
+
+  .mobile-portfolio-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .mobile-portfolio-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .mobile-portfolio-toggle {
+    width: 100%;
+  }
+}
+
+/* Custom Archi Pure file upload */
+.portfolio-upload-field {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.portfolio-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.portfolio-custom-upload {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 12px 20px;
+  background: #242521;
+  color: #f5f4f0;
+  border: 1px solid #b69b70;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  transition: background 0.2s ease;
+}
+
+.portfolio-custom-upload:hover {
+  background: #3a3a34;
+}
+
+.portfolio-custom-upload span:first-child {
+  color: #b69b70;
+  font-size: 22px;
+}
+
+.portfolio-file-input:focus-visible + .portfolio-custom-upload {
+  outline: 2px solid #b69b70;
+  outline-offset: 3px;
+}
