@@ -1,4 +1,4 @@
-
+﻿
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { Resend } from "resend";
@@ -82,6 +82,61 @@ async function createSubmissionActivity({
   }
 }
 
+const ALLOWED_ORIGINS = new Set([
+  "https://localhost",
+  "http://localhost",
+  "http://localhost:5173",
+  "http://127.0.0.1:5173",
+  "https://archi-pure.vercel.app",
+]);
+
+function getCorsHeaders(request: Request) {
+  const origin = request.headers.get("origin") || "";
+  const headers = new Headers();
+
+  headers.set("Vary", "Origin");
+  headers.set("Access-Control-Allow-Methods", "POST, OPTIONS");
+  headers.set(
+    "Access-Control-Allow-Headers",
+    "Authorization, Content-Type"
+  );
+  headers.set("Access-Control-Max-Age", "86400");
+
+  if (ALLOWED_ORIGINS.has(origin)) {
+    headers.set("Access-Control-Allow-Origin", origin);
+  }
+
+  return headers;
+}
+
+function corsJson(
+  request: Request,
+  body: unknown,
+  init?: ResponseInit
+) {
+  return NextResponse.json(body, {
+    ...init,
+    headers: {
+      ...Object.fromEntries(getCorsHeaders(request).entries()),
+      ...(init?.headers
+        ? Object.fromEntries(new Headers(init.headers).entries())
+        : {}),
+    },
+  });
+}
+
+export async function OPTIONS(request: Request) {
+  const origin = request.headers.get("origin") || "";
+
+  if (!ALLOWED_ORIGINS.has(origin)) {
+    return new NextResponse(null, { status: 403 });
+  }
+
+  return new NextResponse(null, {
+    status: 204,
+    headers: getCorsHeaders(request),
+  });
+}
 export async function POST(request: Request) {
   let submissionSaved = false;
   let uploadedPaths: string[] = [];
@@ -90,7 +145,7 @@ export async function POST(request: Request) {
     const authorization = request.headers.get("Authorization");
 
     if (!authorization || !/^Bearer\s+\S+$/i.test(authorization)) {
-      return NextResponse.json(
+      return corsJson(request,
         { error: "You must be logged in to submit a project." },
         { status: 401 }
       );
@@ -102,7 +157,7 @@ export async function POST(request: Request) {
       await supabase.auth.getUser(token);
 
     if (authError || !authData.user) {
-      return NextResponse.json(
+      return corsJson(request,
         {
           error:
             "Your login session is invalid or expired. Please log in again.",
@@ -115,7 +170,7 @@ export async function POST(request: Request) {
     const body = await request.json();
 
     if (!body || typeof body !== "object" || Array.isArray(body)) {
-      return NextResponse.json(
+      return corsJson(request,
         { error: "Invalid submission data." },
         { status: 400 }
       );
@@ -138,7 +193,7 @@ export async function POST(request: Request) {
       !Array.isArray(body.services) ||
       body.services.length === 0
     ) {
-      return NextResponse.json(
+      return corsJson(request,
         { error: "Please select at least one service." },
         { status: 400 }
       );
@@ -151,14 +206,14 @@ export async function POST(request: Request) {
           !ALLOWED_SERVICES.includes(service as Service)
       )
     ) {
-      return NextResponse.json(
+      return corsJson(request,
         { error: "One or more selected services are invalid." },
         { status: 400 }
       );
     }
 
     if (new Set(body.services).size !== body.services.length) {
-      return NextResponse.json(
+      return corsJson(request,
         { error: "Duplicate services are not allowed." },
         { status: 400 }
       );
@@ -173,7 +228,7 @@ export async function POST(request: Request) {
     };
 
     if (!name || !email || !phone || !projectName) {
-      return NextResponse.json(
+      return corsJson(request,
         {
           error:
             "Name, email, phone, and project name are required.",
@@ -183,7 +238,7 @@ export async function POST(request: Request) {
     }
 
     if (!projectDetails.projectType || !projectDetails.description) {
-      return NextResponse.json(
+      return corsJson(request,
         { error: "Project type and description are required." },
         { status: 400 }
       );
@@ -210,7 +265,7 @@ export async function POST(request: Request) {
 
     for (const [value, maxLength, label] of fields) {
       if (value.length > maxLength) {
-        return NextResponse.json(
+        return corsJson(request,
           {
             error: `${label} must be ${maxLength} characters or fewer.`,
           },
@@ -220,7 +275,7 @@ export async function POST(request: Request) {
     }
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return NextResponse.json(
+      return corsJson(request,
         { error: "Please enter a valid email address." },
         { status: 400 }
       );
@@ -230,7 +285,7 @@ export async function POST(request: Request) {
       !Array.isArray(body.files) ||
       body.files.length > MAX_FILES
     ) {
-      return NextResponse.json(
+      return corsJson(request,
         {
           error: `You can upload a maximum of ${MAX_FILES} files.`,
         },
@@ -256,7 +311,7 @@ export async function POST(request: Request) {
         file.size <= 0 ||
         file.size > MAX_FILE_SIZE
       ) {
-        return NextResponse.json(
+        return corsJson(request,
           { error: "Invalid file information." },
           { status: 400 }
         );
@@ -265,7 +320,7 @@ export async function POST(request: Request) {
       const extension = getExtension(file.path);
 
       if (!ALLOWED_EXTENSIONS[file.category].includes(extension)) {
-        return NextResponse.json(
+        return corsJson(request,
           { error: "File type not allowed." },
           { status: 400 }
         );
@@ -276,7 +331,7 @@ export async function POST(request: Request) {
         file.path.length > 500 ||
         paths.has(file.path)
       ) {
-        return NextResponse.json(
+        return corsJson(request,
           { error: "Invalid or duplicate file path." },
           { status: 400 }
         );
@@ -287,7 +342,7 @@ export async function POST(request: Request) {
     }
 
     if (totalSize > MAX_TOTAL_SIZE) {
-      return NextResponse.json(
+      return corsJson(request,
         {
           error: "The total upload size cannot exceed 100 MB.",
         },
@@ -318,7 +373,7 @@ export async function POST(request: Request) {
       );
 
       if (!object) {
-        return NextResponse.json(
+        return corsJson(request,
           {
             error:
               "One or more uploaded files could not be found.",
@@ -331,7 +386,7 @@ export async function POST(request: Request) {
         object.metadata?.size &&
         object.metadata.size !== file.size
       ) {
-        return NextResponse.json(
+        return corsJson(request,
           { error: "Uploaded file size does not match." },
           { status: 400 }
         );
@@ -632,7 +687,7 @@ ${dashboardUrl}
       console.error("EMAIL NOTIFICATION FAILED:", error);
     }
 
-    return NextResponse.json({
+    return corsJson(request,{
       success: true,
       submissionId: data.id,
       projectName: data.project_name,
@@ -652,7 +707,7 @@ ${dashboardUrl}
       }
     }
 
-    return NextResponse.json(
+    return corsJson(request,
       {
         error: error instanceof Error ? error.message : "Unknown server error",
       },
