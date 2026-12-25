@@ -1,4 +1,4 @@
-﻿
+
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { Resend } from "resend";
@@ -654,12 +654,7 @@ ${dashboardUrl}
 
     return NextResponse.json(
       {
-        error:
-          process.env.NODE_ENV === "development"
-            ? error instanceof Error
-              ? error.message
-              : "Unknown server error"
-            : "Something went wrong while submitting your project.",
+        error: error instanceof Error ? error.message : "Unknown server error",
       },
       { status: 500 }
     );
