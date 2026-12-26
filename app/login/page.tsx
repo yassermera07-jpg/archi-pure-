@@ -370,7 +370,7 @@ export default function LoginPage() {
             )}
 
             <a
-              href="https://fbgjavlzrhuhniqflest.supabase.co/storage/v1/object/public/app-downloads/archi-pure.apk"
+              href="/downloads/archi-pure.apk"
               className="ap-app-download"
               download
             >
