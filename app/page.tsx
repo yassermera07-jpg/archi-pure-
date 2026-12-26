@@ -1,4 +1,4 @@
-﻿
+
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
@@ -53,6 +53,7 @@ const translations = {
     management: "Gestion",
     logout: "Déconnexion",
     start: "Démarrer un projet",
+    appDownload: "Télécharger l’application Archi Pure",
     eyebrow: "ARCHITECTURE · 3D · VISUALISATION",
     hero1: "Votre vision.",
     hero2: "Notre création.",
@@ -139,6 +140,7 @@ const translations = {
     management: "Management",
     logout: "Log out",
     start: "Start a project",
+    appDownload: "Get Archi Pure App",
     eyebrow: "ARCHITECTURE · 3D · VISUALIZATION",
     hero1: "Your vision.",
     hero2: "Our creation.",
@@ -225,6 +227,7 @@ const translations = {
     management: "الإدارة",
     logout: "تسجيل الخروج",
     start: "ابدأ مشروعك",
+    appDownload: "حمّل تطبيق Archi Pure",
     eyebrow: "الهندسة المعمارية · ثلاثي الأبعاد · التصور المعماري",
     hero1: "رؤيتك.",
     hero2: "إبداعنا.",
@@ -1037,6 +1040,15 @@ useEffect(() => {
 
             <a href="#portfolio" className="secondary-button">
               {t.explore} ↓
+            </a>
+
+            <a
+              href="https://fbgjavlzrhuhniqflest.supabase.co/storage/v1/object/public/app-downloads/app-release.apk"
+              className="app-download-button"
+              download
+            >
+              <span aria-hidden="true">↓</span>
+              {t.appDownload}
             </a>
           </div>
         </div>

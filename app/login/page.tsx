@@ -21,6 +21,7 @@ const translations = {
     account: "Vous n'avez pas de compte ?",
     signup: "Créer un compte",
     back: "Retour à l'accueil",
+    appDownload: "Télécharger l’application Archi Pure",
     error: "Une erreur est survenue.",
     forgot: "Mot de passe oublié ?",
     sendReset: "Envoyer le lien de réinitialisation",
@@ -45,6 +46,7 @@ const translations = {
     account: "Don't have an account?",
     signup: "Create an account",
     back: "Back to home",
+    appDownload: "Get Archi Pure App",
     error: "Something went wrong.",
     forgot: "Forgot your password?",
     sendReset: "Send reset link",
@@ -69,6 +71,7 @@ const translations = {
     account: "ليس لديك حساب؟",
     signup: "إنشاء حساب",
     back: "العودة للرئيسية",
+    appDownload: "حمّل تطبيق Archi Pure",
     error: "حدث خطأ ما.",
     forgot: "هل نسيت كلمة المرور؟",
     sendReset: "إرسال رابط إعادة التعيين",
@@ -365,6 +368,15 @@ export default function LoginPage() {
                 <Link href="/signup">{t.signup} ↗</Link>
               </div>
             )}
+
+            <a
+              href="https://fbgjavlzrhuhniqflest.supabase.co/storage/v1/object/public/app-downloads/app-release.apk"
+              className="ap-app-download"
+              download
+            >
+              <span aria-hidden="true">↓</span>
+              {t.appDownload}
+            </a>
 
             <Link href="/" className="ap-signup-back">
               ← {t.back}
