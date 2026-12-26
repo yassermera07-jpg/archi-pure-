@@ -3232,3 +3232,57 @@
     min-width: 132px;
   }
 }
+/* ARCHI PURE - MOBILE HEADER FIT FIX */
+@media (max-width: 680px) {
+  .public-site .public-header {
+    width: 100%;
+    min-height: 64px;
+    padding: 6px 12px;
+    gap: 6px;
+    box-sizing: border-box;
+    flex-wrap: nowrap;
+  }
+
+  .public-site .public-brand {
+    flex: 0 0 auto;
+    min-width: 0;
+  }
+
+  .public-site .public-brand img {
+    width: 64px;
+    height: 44px;
+  }
+
+  .public-site .public-header-actions {
+    min-width: 0;
+    flex: 0 1 auto;
+    gap: 6px;
+    justify-content: flex-end;
+  }
+
+  .public-site .public-language-trigger {
+    min-width: 40px;
+    min-height: 34px;
+    padding: 0 4px;
+    gap: 4px;
+    font-size: 9px;
+  }
+
+  .public-site .public-header-actions .public-login-button {
+    min-width: 0;
+    min-height: 36px;
+    padding: 0 8px;
+    gap: 4px;
+    font-size: 9px;
+    white-space: nowrap;
+  }
+
+  .public-site .public-header-actions .public-header-cta {
+    min-width: 0;
+    min-height: 36px;
+    padding: 0 7px;
+    font-size: 9px;
+    letter-spacing: 0;
+    white-space: nowrap;
+  }
+}
