@@ -1043,7 +1043,7 @@ useEffect(() => {
             </a>
 
             <a
-              href="https://fbgjavlzrhuhniqflest.supabase.co/storage/v1/object/public/app-downloads/app-release.apk"
+              href="https://fbgjavlzrhuhniqflest.supabase.co/storage/v1/object/public/app-downloads/archi-pure.apk"
               className="app-download-button"
               download
             >
