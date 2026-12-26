@@ -1,4 +1,4 @@
-﻿import { NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -15,7 +15,7 @@ const ALLOWED_ORIGINS = new Set([
 ]);
 
 function respond(request: Request, body: unknown, status = 200) {
-  const response = NextResponse.json(body, { status });
+  const response = status === 204 ? new NextResponse(null, { status }) : NextResponse.json(body, { status });
   const origin = request.headers.get("origin");
 
   response.headers.set("Vary", "Origin");
