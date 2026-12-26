@@ -1,7 +1,8 @@
-﻿
+
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { Resend } from "resend";
+import { sendPushToUser } from "../../../lib/push-notifications";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -464,9 +465,20 @@ async function createNotification({
 
   if (error) {
     console.error("Notification creation error:", error);
+    return;
+  }
+
+  try {
+    await sendPushToUser({
+      userId,
+      title,
+      body: message,
+      link,
+    });
+  } catch (pushError) {
+    console.error("Push notification delivery error:", pushError);
   }
 }
-
 async function createActivity({
   projectId,
   actorId,

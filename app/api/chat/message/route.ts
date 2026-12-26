@@ -1,6 +1,7 @@
 
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { sendPushToUser } from "../../../../lib/push-notifications";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -354,10 +355,18 @@ async function handlePOST(request: Request): Promise<Response> {
           });
 
         if (notificationError) {
-          console.error(
-            "Client message notification error:",
-            notificationError
-          );
+          console.error("Client message notification error:", notificationError);
+        } else if (project.user_id) {
+          try {
+            await sendPushToUser({
+              userId: project.user_id,
+              title: "New message from Archi Pure",
+              body: `${projectName}: ${message}`,
+              link: `/dashboard?openChat=${projectId}`,
+            });
+          } catch (pushError) {
+            console.error("Client chat push error:", pushError);
+          }
         }
       } else {
         const {
@@ -389,10 +398,20 @@ async function handlePOST(request: Request): Promise<Response> {
             .insert(notifications);
 
           if (notificationError) {
-            console.error(
-              "Admin message notification error:",
-              notificationError
-            );
+            console.error("Admin message notification error:", notificationError);
+          } else {
+            for (const administrator of administrators) {
+              try {
+                await sendPushToUser({
+                  userId: administrator.user_id,
+                  title: "New project message",
+                  body: `${projectName}: ${message}`,
+                  link: `/admin?openChat=${projectId}`,
+                });
+              } catch (pushError) {
+                console.error("Admin chat push error:", pushError);
+              }
+            }
           }
         }
       }
