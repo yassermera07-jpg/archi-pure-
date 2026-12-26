@@ -73,7 +73,7 @@ export async function POST(request: Request) {
 
     const { error } = await resend.emails.send({
       from: "Archi Pure <onboarding@resend.dev>",
-      to: ["archipure07@gmail.com"],
+      to: ["yassermera07@gmail.com"],
       replyTo: email,
       subject: `Contact form: ${subject}`,
       html: `
