@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Capacitor, registerPlugin } from "@capacitor/core";
 import { createPortal } from "react-dom";
 import type { CSSProperties } from "react";
 import { supabase } from "./supabase";
@@ -7,6 +8,11 @@ import "./PublicSite.css";
 import "./PublicBottomNavigation.css";
 
 type Language = "en" | "fr" | "ar";
+type NativeLanguagePickerPlugin = {
+  present(options: { currentLanguage: Language }): Promise<{ language?: string }>; 
+};
+
+const NativeLanguagePicker = registerPlugin<NativeLanguagePickerPlugin>("NativeLanguagePicker");
 type Page = "home" | "services" | "projects" | "about" | "contact";
 type ProjectCategory = "interior" | "exterior" | "competitions" | "animations";
 
@@ -486,6 +492,25 @@ export default function PublicSite({
   const [languageMenuOpen, setLanguageMenuOpen] = useState(false);
   const languageMenuRef = useRef<HTMLDivElement>(null);
 
+  const handleLanguageButtonClick = async () => {
+    if (Capacitor.getPlatform() === "android") {
+      try {
+        const result = await NativeLanguagePicker.present({
+          currentLanguage: language,
+        });
+
+        if (result.language === "en" || result.language === "fr" || result.language === "ar") {
+          onLanguageChange(result.language);
+        }
+      } catch (error) {
+        console.error("Native language picker error:", error);
+      }
+      return;
+    }
+
+    setLanguageMenuOpen((open) => !open);
+  };
+
   useEffect(() => {
     if (!languageMenuOpen) return;
 
@@ -754,7 +779,7 @@ export default function PublicSite({
           <button
             type="button"
             className="public-language-trigger"
-            onClick={() => setLanguageMenuOpen((open) => !open)}
+            onClick={handleLanguageButtonClick}
             aria-label="Choose language"
             aria-expanded={languageMenuOpen}
             aria-haspopup="true"
