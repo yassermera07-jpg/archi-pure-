@@ -1,4 +1,4 @@
-﻿import {
+import {
   cert,
   getApp,
   getApps,
@@ -77,6 +77,16 @@ export async function sendPushNotification({
     console.info("Push notification result:", {
       successCount: result.successCount,
       failureCount: result.failureCount,
+    });
+
+    result.responses.forEach((response, responseIndex) => {
+      if (!response.success) {
+        console.error("FCM delivery failure:", {
+          responseIndex,
+          code: response.error?.code,
+          message: response.error?.message,
+        });
+      }
     });
   }
 }
