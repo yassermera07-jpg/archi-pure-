@@ -53,6 +53,7 @@ const translations = {
     management: "Gestion",
     logout: "Déconnexion",
     start: "Démarrer un projet",
+    appDownload: "Télécharger l’application Archi Pure",
     eyebrow: "ARCHITECTURE · 3D · VISUALISATION",
     hero1: "Votre vision.",
     hero2: "Notre création.",
@@ -139,6 +140,7 @@ const translations = {
     management: "Management",
     logout: "Log out",
     start: "Start a project",
+    appDownload: "Get Archi Pure App",
     eyebrow: "ARCHITECTURE · 3D · VISUALIZATION",
     hero1: "Your vision.",
     hero2: "Our creation.",
@@ -225,6 +227,7 @@ const translations = {
     management: "الإدارة",
     logout: "تسجيل الخروج",
     start: "ابدأ مشروعك",
+    appDownload: "حمّل تطبيق Archi Pure",
     eyebrow: "الهندسة المعمارية · ثلاثي الأبعاد · التصور المعماري",
     hero1: "رؤيتك.",
     hero2: "إبداعنا.",
@@ -1001,9 +1004,17 @@ useEffect(() => {
 
           {authChecked && isLoggedIn && <NotificationsBell />}
 
-          <Link href="/submit" className="nav-button">
-            {t.start} ↗
-          </Link>
+          <a
+  href="/downloads/archi-pure.apk"
+  className="nav-button"
+  download
+>
+  {t.appDownload} ↓
+</a>
+
+<Link href="/submit" className="nav-button">
+  {t.start} ↗
+</Link>
         </div>
       </nav>
 
