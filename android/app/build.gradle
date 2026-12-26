@@ -7,6 +7,19 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
+def signingPropertiesFile = new File(System.getProperty("user.home"), "archi-pure-signing.properties")
+def signingProperties = new Properties()
+
+if (!signingPropertiesFile.exists()) {
+    throw new GradleException("Archi Pure signing properties file not found.")
+}
+
+signingPropertiesFile.withInputStream { signingProperties.load(it) }
+
+def decodeSigningPassword = { String value ->
+    new String(java.util.Base64.getDecoder().decode(value), "UTF-8")
+}
+
 android {
     namespace = "com.archipure.app"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -22,8 +35,17 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            storeFile file(signingProperties.getProperty("storeFile"))
+            storePassword decodeSigningPassword(signingProperties.getProperty("storePasswordBase64"))
+            keyAlias signingProperties.getProperty("keyAlias")
+            keyPassword decodeSigningPassword(signingProperties.getProperty("keyPasswordBase64"))
+        }
+    }
     buildTypes {
         release {
+            signingConfig signingConfigs.release
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

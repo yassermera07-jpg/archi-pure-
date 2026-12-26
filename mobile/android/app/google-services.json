@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "994525234545",
+    "project_id": "archi-pure-b4a98",
+    "storage_bucket": "archi-pure-b4a98.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:994525234545:android:c09905bd890b7d72c6e2d0",
+        "android_client_info": {
+          "package_name": "com.archipure.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB-QKyA1e8omCVN-SA-uL90VaqDAuFMnHc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

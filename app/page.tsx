@@ -53,7 +53,6 @@ const translations = {
     management: "Gestion",
     logout: "Déconnexion",
     start: "Démarrer un projet",
-    appDownload: "Télécharger l’application Archi Pure",
     eyebrow: "ARCHITECTURE · 3D · VISUALISATION",
     hero1: "Votre vision.",
     hero2: "Notre création.",
@@ -140,7 +139,6 @@ const translations = {
     management: "Management",
     logout: "Log out",
     start: "Start a project",
-    appDownload: "Get Archi Pure App",
     eyebrow: "ARCHITECTURE · 3D · VISUALIZATION",
     hero1: "Your vision.",
     hero2: "Our creation.",
@@ -227,7 +225,6 @@ const translations = {
     management: "الإدارة",
     logout: "تسجيل الخروج",
     start: "ابدأ مشروعك",
-    appDownload: "حمّل تطبيق Archi Pure",
     eyebrow: "الهندسة المعمارية · ثلاثي الأبعاد · التصور المعماري",
     hero1: "رؤيتك.",
     hero2: "إبداعنا.",
@@ -811,6 +808,9 @@ useEffect(() => {
       });
     } catch (error) {
       console.error("Contact form error:", error);
+      if (error instanceof Error) {
+        console.error("Contact form details:", error.message);
+      }
       setContactStatus("error");
     } finally {
       setContactSubmitting(false);
@@ -1040,15 +1040,6 @@ useEffect(() => {
 
             <a href="#portfolio" className="secondary-button">
               {t.explore} ↓
-            </a>
-
-            <a
-              href="https://fbgjavlzrhuhniqflest.supabase.co/storage/v1/object/public/app-downloads/archi-pure.apk"
-              className="app-download-button"
-              download
-            >
-              <span aria-hidden="true">↓</span>
-              {t.appDownload}
             </a>
           </div>
         </div>
@@ -2449,7 +2440,7 @@ useEffect(() => {
         }
 
         .contact-form-field label {
-          color: var(--muted);
+          color: #c4c3bd;
           font-size: 10px;
           letter-spacing: 1.2px;
         }
@@ -2463,7 +2454,7 @@ useEffect(() => {
           border-radius: 0;
           outline: none;
           background: transparent;
-          color: var(--dark);
+          color: #ffffff;
           font-family: inherit;
           font-size: 14px;
           line-height: 1.7;
@@ -2482,8 +2473,8 @@ useEffect(() => {
 
         .contact-form-field input::placeholder,
         .contact-form-field textarea::placeholder {
-          color: var(--muted);
-          opacity: 0.7;
+          color: #aaa9a2;
+          opacity: 1;
         }
 
         .contact-form-honeypot {

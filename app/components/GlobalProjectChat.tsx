@@ -139,7 +139,7 @@ export default function GlobalProjectChat() {
       active = false;
       subscription.unsubscribe();
     };
-  }, [pathname]);
+  }, []);
 
   if (
     loading ||

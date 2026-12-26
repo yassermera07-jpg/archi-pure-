@@ -1,7 +1,8 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { CSSProperties } from "react";
 import { supabase } from "./supabase";
+import NotificationsBell from "./NotificationsBell";
 import "./PublicSite.css";
 import "./PublicBottomNavigation.css";
 
@@ -26,73 +27,74 @@ type PublicSiteProps = {
   onSubmitProject?: (serviceId?: string) => void;
   page?: Page;
   onPageChange?: (page: Page) => void;
+  onNavigate?: (link: string) => void;
 };
 
 const projects: Project[] = [
   // Interior renders â€” 11 images
   {
     id: "interior-1",
-    src: "/projects/interior-renders/1 (2).jpg",
+    src: "/projects-optimized/interior-renders/1 (2).webp",
     category: "interior",
     alt: "Interior architectural render 1",
   },
   {
     id: "interior-2",
-    src: "/projects/interior-renders/1.1.jpg",
+    src: "/projects-optimized/interior-renders/1.1.webp",
     category: "interior",
     alt: "Interior architectural render 2",
   },
   {
     id: "interior-3",
-    src: "/projects/interior-renders/1.2.jpg",
+    src: "/projects-optimized/interior-renders/1.2.webp",
     category: "interior",
     alt: "Interior architectural render 3",
   },
   {
     id: "interior-4",
-    src: "/projects/interior-renders/Enscape_2024-05-29-18-06-39.png",
+    src: "/projects-optimized/interior-renders/Enscape_2024-05-29-18-06-39.webp",
     category: "interior",
     alt: "Interior architectural render 4",
   },
   {
     id: "interior-5",
-    src: "/projects/interior-renders/Scene 1.png",
+    src: "/projects-optimized/interior-renders/Scene 1.webp",
     category: "interior",
     alt: "Interior architectural render 5",
   },
   {
     id: "interior-6",
-    src: "/projects/interior-renders/Scene 10(2)_upscale01.png",
+    src: "/projects-optimized/interior-renders/Scene 10(2)_upscale01.webp",
     category: "interior",
     alt: "Interior architectural render 6",
   },
   {
     id: "interior-7",
-    src: "/projects/interior-renders/Scene 11.png",
+    src: "/projects-optimized/interior-renders/Scene 11.webp",
     category: "interior",
     alt: "Interior architectural render 7",
   },
   {
     id: "interior-8",
-    src: "/projects/interior-renders/Scene 2.png",
+    src: "/projects-optimized/interior-renders/Scene 2.webp",
     category: "interior",
     alt: "Interior architectural render 8",
   },
   {
     id: "interior-9",
-    src: "/projects/interior-renders/Scene 3.png",
+    src: "/projects-optimized/interior-renders/Scene 3.webp",
     category: "interior",
     alt: "Interior architectural render 9",
   },
   {
     id: "interior-10",
-    src: "/projects/interior-renders/Scene 4.png",
+    src: "/projects-optimized/interior-renders/Scene 4.webp",
     category: "interior",
     alt: "Interior architectural render 10",
   },
   {
     id: "interior-11",
-    src: "/projects/interior-renders/Scene 5_inpainting07.png",
+    src: "/projects-optimized/interior-renders/Scene 5_inpainting07.webp",
     category: "interior",
     alt: "Interior architectural render 11",
   },
@@ -100,73 +102,73 @@ const projects: Project[] = [
   // Exterior renders â€” 12 images
   {
     id: "exterior-1",
-    src: "/projects/exterior-renders/11.png",
+    src: "/projects-optimized/exterior-renders/11.webp",
     category: "exterior",
     alt: "Exterior architectural render 1",
   },
   {
     id: "exterior-2",
-    src: "/projects/exterior-renders/17.png",
+    src: "/projects-optimized/exterior-renders/17.webp",
     category: "exterior",
     alt: "Exterior architectural render 2",
   },
   {
     id: "exterior-3",
-    src: "/projects/exterior-renders/2 (2).jpg",
+    src: "/projects-optimized/exterior-renders/2 (2).webp",
     category: "exterior",
     alt: "Exterior architectural render 3",
   },
   {
     id: "exterior-4",
-    src: "/projects/exterior-renders/2.1.jpg",
+    src: "/projects-optimized/exterior-renders/2.1.webp",
     category: "exterior",
     alt: "Exterior architectural render 4",
   },
   {
     id: "exterior-5",
-    src: "/projects/exterior-renders/4 (3).png",
+    src: "/projects-optimized/exterior-renders/4 (3).webp",
     category: "exterior",
     alt: "Exterior architectural render 5",
   },
   {
     id: "exterior-6",
-    src: "/projects/exterior-renders/4 (4).png",
+    src: "/projects-optimized/exterior-renders/4 (4).webp",
     category: "exterior",
     alt: "Exterior architectural render 6",
   },
   {
     id: "exterior-7",
-    src: "/projects/exterior-renders/5.png",
+    src: "/projects-optimized/exterior-renders/5.webp",
     category: "exterior",
     alt: "Exterior architectural render 7",
   },
   {
     id: "exterior-8",
-    src: "/projects/exterior-renders/7.png",
+    src: "/projects-optimized/exterior-renders/7.webp",
     category: "exterior",
     alt: "Exterior architectural render 8",
   },
   {
     id: "exterior-9",
-    src: "/projects/exterior-renders/8.png",
+    src: "/projects-optimized/exterior-renders/8.webp",
     category: "exterior",
     alt: "Exterior architectural render 9",
   },
   {
     id: "exterior-10",
-    src: "/projects/exterior-renders/Enscape_2024-05-29-18-01-30.png",
+    src: "/projects-optimized/exterior-renders/Enscape_2024-05-29-18-01-30.webp",
     category: "exterior",
     alt: "Exterior architectural render 10",
   },
   {
     id: "exterior-11",
-    src: "/projects/exterior-renders/pers.png",
+    src: "/projects-optimized/exterior-renders/pers.webp",
     category: "exterior",
     alt: "Exterior architectural render 11",
   },
   {
     id: "exterior-12",
-    src: "/projects/exterior-renders/Scene 5.png",
+    src: "/projects-optimized/exterior-renders/Scene 5.webp",
     category: "exterior",
     alt: "Exterior architectural render 12",
   },
@@ -174,49 +176,49 @@ const projects: Project[] = [
   // National competitions â€” 8 images
   {
     id: "competition-1",
-    src: "/projects/national-competitions/14.jpg",
+    src: "/projects-optimized/national-competitions/14.webp",
     category: "competitions",
     alt: "National architecture competition project 1",
   },
   {
     id: "competition-2",
-    src: "/projects/national-competitions/15.jpg",
+    src: "/projects-optimized/national-competitions/15.webp",
     category: "competitions",
     alt: "National architecture competition project 2",
   },
   {
     id: "competition-3",
-    src: "/projects/national-competitions/4.1.png",
+    src: "/projects-optimized/national-competitions/4.1.webp",
     category: "competitions",
     alt: "National architecture competition project 3",
   },
   {
     id: "competition-4",
-    src: "/projects/national-competitions/6.jpg",
+    src: "/projects-optimized/national-competitions/6.webp",
     category: "competitions",
     alt: "National architecture competition project 4",
   },
   {
     id: "competition-5",
-    src: "/projects/national-competitions/7 (2).jpg",
+    src: "/projects-optimized/national-competitions/7 (2).webp",
     category: "competitions",
     alt: "National architecture competition project 5",
   },
   {
     id: "competition-6",
-    src: "/projects/national-competitions/7 (3).jpg",
+    src: "/projects-optimized/national-competitions/7 (3).webp",
     category: "competitions",
     alt: "National architecture competition project 6",
   },
   {
     id: "competition-7",
-    src: "/projects/national-competitions/7 (4).jpg",
+    src: "/projects-optimized/national-competitions/7 (4).webp",
     category: "competitions",
     alt: "National architecture competition project 7",
   },
   {
     id: "competition-8",
-    src: "/projects/national-competitions/7.jpg",
+    src: "/projects-optimized/national-competitions/7.webp",
     category: "competitions",
     alt: "National architecture competition project 8",
   },
@@ -478,8 +480,38 @@ export default function PublicSite({
   onSubmitProject,
   page,
   onPageChange,
+  onNavigate,
 }: PublicSiteProps) {
   const [internalPage, setInternalPage] = useState<Page>("home");
+  const [languageMenuOpen, setLanguageMenuOpen] = useState(false);
+  const languageMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!languageMenuOpen) return;
+
+    const handleOutsideClick = (event: PointerEvent) => {
+      if (
+        languageMenuRef.current &&
+        !languageMenuRef.current.contains(event.target as Node)
+      ) {
+        setLanguageMenuOpen(false);
+      }
+    };
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setLanguageMenuOpen(false);
+      }
+    };
+
+    document.addEventListener("pointerdown", handleOutsideClick);
+    document.addEventListener("keydown", handleEscape);
+
+    return () => {
+      document.removeEventListener("pointerdown", handleOutsideClick);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [languageMenuOpen]);
   const [openCategory, setOpenCategory] =
     useState<ProjectCategory | null>(null);
   const [lightboxImages, setLightboxImages] = useState<Project[]>([]);
@@ -715,18 +747,53 @@ export default function PublicSite({
       </nav>
 
       <div className="public-header-actions">
-        <select
-          className="public-language-select"
-          value={language}
-          onChange={(event) =>
-            onLanguageChange(event.target.value as Language)
-          }
-          aria-label="Choose language"
-        >
-          <option value="en">EN</option>
-          <option value="fr">FR</option>
-          <option value="ar">AR</option>
-        </select>
+        {isAuthenticated && (
+          <NotificationsBell language={language} onNavigate={onNavigate} />
+        )}
+        <div className="public-language-switcher" ref={languageMenuRef}>
+          <button
+            type="button"
+            className="public-language-trigger"
+            onClick={() => setLanguageMenuOpen((open) => !open)}
+            aria-label="Choose language"
+            aria-expanded={languageMenuOpen}
+            aria-haspopup="true"
+          >
+            <span>{language.toUpperCase()}</span>
+            <span className={`public-language-chevron ${languageMenuOpen ? "open" : ""}`}>
+              <svg viewBox="0 0 12 12" aria-hidden="true">
+                <path d="m2.5 4.5 3.5 3 3.5-3" />
+              </svg>
+            </span>
+          </button>
+
+          {languageMenuOpen && (
+            <div className="public-language-menu">
+              {([
+                { code: "en", label: "English" },
+                { code: "fr", label: "Français" },
+                { code: "ar", label: "العربية" },
+              ] as const).map((item) => (
+                <button
+                  key={item.code}
+                  type="button"
+                  className={`public-language-option ${
+                    language === item.code ? "active" : ""
+                  }`}
+                  onClick={() => {
+                    onLanguageChange(item.code);
+                    setLanguageMenuOpen(false);
+                  }}
+                >
+                  <span>{item.label}</span>
+                  {language === item.code && (
+                    <span className="public-language-check">✓</span>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
 
         {isAuthenticated ? (
           <button
@@ -804,12 +871,13 @@ export default function PublicSite({
             >
               {t.start}
             </button>
+
           </div>
         </div>
 
         <div className="public-hero-visual">
           <img
-            src="/projects/exterior-renders/11.png"
+            src="/projects-optimized/exterior-renders/11.webp"
             alt="Archi Pure architectural visualization"
             className="public-hero-image"
           />
@@ -887,35 +955,64 @@ export default function PublicSite({
     </main>
   );
 
+  const serviceImages = [
+    "/projects-optimized/national-competitions/14.webp",
+    "/projects-optimized/interior-renders/Scene 11.webp",
+    "/projects-optimized/exterior-renders/11.webp",
+    "/projects-optimized/exterior-renders/17.webp",
+  ];
+
   const renderServices = () => (
-    <main className="public-main public-inner-page">
-      <section className="public-page-intro">
+    <main className="public-main public-inner-page public-services-page">
+      <section className="public-page-intro public-services-intro">
         <p className="public-eyebrow">{t.eyebrow}</p>
         <h1>{t.servicesTitle}</h1>
         <p>{t.servicesIntro}</p>
+        <span className="public-services-count">04 — SERVICES</span>
       </section>
 
       <section className="public-services-grid public-services-page-grid">
         {t.services.map((service, index) => (
-          <article className="public-service-card" key={service.id}>
-            <span className="public-service-number">
-              {String(index + 1).padStart(2, "0")}
-            </span>
-            <h2>{service.title}</h2>
-            <p>{service.description}</p>
-            <button
-              type="button"
-              className="public-text-link"
-              onClick={() => onSubmitProject?.(service.id)}
-            >
-              {t.start} →
-            </button>
+          <article
+            className="public-service-card public-service-image-card"
+            key={service.id}
+          >
+            <img
+              className="public-service-image"
+              src={serviceImages[index]}
+              alt={service.title}
+              loading="lazy"
+            />
+
+            <div className="public-service-image-overlay" />
+
+            <div className="public-service-card-top">
+              <span className="public-service-number">
+                {String(index + 1).padStart(2, "0")}
+              </span>
+              <span className="public-service-category">
+                ARCHI PURE / 0{index + 1}
+              </span>
+            </div>
+
+            <div className="public-service-card-content">
+              <h2>{service.title}</h2>
+              <p>{service.description}</p>
+
+              <button
+                type="button"
+                className="public-service-action"
+                onClick={() => onSubmitProject?.(service.id)}
+              >
+                <span>{t.start}</span>
+                <span className="public-service-action-arrow">↗</span>
+              </button>
+            </div>
           </article>
         ))}
       </section>
     </main>
   );
-
   const renderProjects = () => (
     <main className="public-main public-inner-page public-projects-page">
       <section className="public-page-intro">
@@ -1052,7 +1149,7 @@ export default function PublicSite({
       <section className="public-about-content">
         <div className="public-about-image">
           <img
-            src="/projects/interior-renders/Scene 11.png"
+            src="/projects-optimized/interior-renders/Scene 11.webp"
             alt="Archi Pure interior visualization"
             loading="lazy"
           />
@@ -1092,7 +1189,7 @@ export default function PublicSite({
 
         <a
           className="public-contact-card"
-          href="mailto:contact@archipure.com"
+          href="mailto:archipure07@gmail.com"
         >
           <span>Email</span>
           <span>→</span>

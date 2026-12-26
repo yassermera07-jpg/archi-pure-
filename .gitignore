@@ -60,3 +60,32 @@ next-env.d.ts
 
 # Timestamped backup files
 *.bak-*
+.vercel
+.env*
+
+# Local test APKs and temporary backups
+Archi-Pure-test.apk
+*.chat-session-backup
+*.email-backup
+*.services-backup-*
+**/icon-original-backups/
+**/res-icons-backup/
+mobile/image-optimization-test/
+
+# Local portfolio optimization work files
+/portfolio-optimized/
+/portfolio-optimized-v2/
+/portfolio-*-optimize*.cjs
+/portfolio-diagnose.cjs
+/portfolio-verify.cjs
+/portfolio-*-manifest.json
+/portfolio-migration-records.json
+
+# Accidental local files
+/= Get-Content .apppage.tsx
+/hboardProjectChat.tsx*
+/portfolio-optimize.cjs
+/portfolio-optimize-v2.cjs
+*.services-css-backup-*
+
+git-summary.txt

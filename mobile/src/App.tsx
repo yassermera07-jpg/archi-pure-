@@ -1,6 +1,9 @@
-﻿
-import { useEffect, useState, type FormEvent } from "react";
+
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
+import { Capacitor } from "@capacitor/core";
+import { App as CapacitorApp } from "@capacitor/app";
+import { PushNotifications } from "@capacitor/push-notifications";
 import "./App.css";
 import { supabase } from "./supabase";
 import Dashboard from "./Dashboard";
@@ -22,6 +25,13 @@ export type PublicPage =
 
 type AdminProject = {
   id: string;
+};
+
+type AppView = {
+  showPublicSite: boolean;
+  publicPage: PublicPage;
+  showSubmission: boolean;
+  screen: Screen;
 };
 
 const API_BASE = import.meta.env.DEV ? "http://localhost:3000" : "https://archi-pure.vercel.app";
@@ -176,6 +186,183 @@ function App() {
   const [roleError, setRoleError] = useState(false);
   const [roleRetry, setRoleRetry] = useState(0);
   const [adminProjects, setAdminProjects] = useState<AdminProject[]>([]);
+  const [pendingNotificationProjectId, setPendingNotificationProjectId] = useState<string | null>(null);
+  const [pendingFloatingChatProjectId, setPendingFloatingChatProjectId] = useState<string | null>(null);
+  const [pendingNotificationLink, setPendingNotificationLink] = useState<string | null>(null);
+
+  const currentViewRef = useRef<AppView>({
+    showPublicSite: true,
+    publicPage: "home",
+    showSubmission: false,
+    screen: "login",
+  });
+  const backStackRef = useRef<AppView[]>([]);
+  const floatingChatBackHandlerRef = useRef<(() => boolean) | null>(null);
+  const dashboardBackHandlerRef = useRef<(() => boolean) | null>(null);
+  const adminBackHandlerRef = useRef<(() => boolean) | null>(null);
+
+  const setFloatingChatBackHandler = useCallback(
+    (handler: (() => boolean) | null) => {
+      floatingChatBackHandlerRef.current = handler;
+    },
+    []
+  );
+
+  const setDashboardBackHandler = useCallback(
+    (handler: (() => boolean) | null) => {
+      dashboardBackHandlerRef.current = handler;
+    },
+    []
+  );
+
+  const setAdminBackHandler = useCallback(
+    (handler: (() => boolean) | null) => {
+      adminBackHandlerRef.current = handler;
+    },
+    []
+  );
+
+  currentViewRef.current = {
+    showPublicSite,
+    publicPage,
+    showSubmission,
+    screen,
+  };
+
+  function pushCurrentView() {
+    const current = currentViewRef.current;
+    const stack = backStackRef.current;
+    const last = stack.length > 0 ? stack[stack.length - 1] : null;
+
+    if (
+      last &&
+      last.showPublicSite === current.showPublicSite &&
+      last.publicPage === current.publicPage &&
+      last.showSubmission === current.showSubmission &&
+      last.screen === current.screen
+    ) {
+      return;
+    }
+
+    stack.push({ ...current });
+  }
+
+  function restorePreviousView() {
+    const previous = backStackRef.current.pop();
+
+    if (!previous) return false;
+
+    setShowPublicSite(previous.showPublicSite);
+    setPublicPage(previous.publicPage);
+    setShowSubmission(previous.showSubmission);
+    setScreen(previous.screen);
+    setPendingSubmit(false);
+    setSelectedService("");
+    setMessage("");
+    setPassword("");
+    setShowPassword(false);
+
+    return true;
+  }
+
+  useEffect(() => {
+    if (Capacitor.getPlatform() !== "android") return;
+
+    let active = true;
+    let listener: { remove: () => Promise<void> } | null = null;
+
+    CapacitorApp.addListener("backButton", () => {
+      const handlers = [
+        floatingChatBackHandlerRef.current,
+        adminBackHandlerRef.current,
+        dashboardBackHandlerRef.current,
+      ];
+
+      for (const handler of handlers) {
+        if (handler?.()) return;
+      }
+
+      if (restorePreviousView()) return;
+
+      void CapacitorApp.exitApp();
+    })
+      .then((handle) => {
+        if (!active) {
+          void handle.remove();
+          return;
+        }
+
+        listener = handle;
+      })
+      .catch((error) => {
+        console.error("Android Back listener error:", error);
+      });
+
+    return () => {
+      active = false;
+      if (listener) void listener.remove();
+    };
+  }, []);
+
+  function handleNotificationNavigate(link: string) {
+    try {
+      const target = new URL(link, "https://archi-pure.vercel.app");
+
+      if (target.origin !== "https://archi-pure.vercel.app") return;
+
+      const projectId =
+        target.searchParams.get("openProject") ||
+        target.searchParams.get("openChat");
+
+      if (!projectId) return;
+
+      if (target.pathname === "/dashboard") {
+        setPendingNotificationProjectId(projectId);
+        setPendingFloatingChatProjectId(null);
+      } else if (target.pathname === "/admin") {
+        if (userRole === null && session?.access_token) {
+          setPendingNotificationLink(link);
+          return;
+        }
+
+        if (userRole !== "admin") return;
+        if (target.searchParams.has("openChat")) {
+          setPendingNotificationProjectId(null);
+          setPendingFloatingChatProjectId(projectId);
+        } else {
+          setPendingNotificationProjectId(projectId);
+          setPendingFloatingChatProjectId(null);
+        }
+      } else {
+        return;
+      }
+
+      backStackRef.current = [];
+      setShowSubmission(false);
+      setShowPublicSite(false);
+    } catch (error) {
+      console.error("Invalid notification navigation link:", error);
+    }
+  }
+
+  useEffect(() => {
+    if (!pendingNotificationLink || roleChecking || !userRole) return;
+
+    const link = pendingNotificationLink;
+    setPendingNotificationLink(null);
+
+    if (userRole === "admin") {
+      handleNotificationNavigate(link);
+    }
+  }, [pendingNotificationLink, roleChecking, userRole]);
+
+  function handleNotificationProjectHandled() {
+    setPendingNotificationProjectId(null);
+  }
+
+  function handleFloatingChatNotificationHandled() {
+    setPendingFloatingChatProjectId(null);
+  }
 
   const [showPassword, setShowPassword] = useState(false);
   const [name, setName] = useState("");
@@ -234,6 +421,7 @@ function App() {
       }
 
       if (event === "SIGNED_OUT") {
+        backStackRef.current = [];
         setShowPublicSite(true);
         setPublicPage("home");
         setShowSubmission(false);
@@ -248,6 +436,102 @@ function App() {
     };
   }, []);
 
+  useEffect(() => {
+    const accessToken = session?.access_token;
+    if (!accessToken || Capacitor.getPlatform() !== "android") return;
+
+    let active = true;
+    const listeners: Array<{ remove: () => Promise<void> }> = [];
+
+    async function setupPushNotifications() {
+      const permission = await PushNotifications.checkPermissions();
+
+      let receivePermission = permission.receive;
+
+      if (receivePermission !== "granted") {
+        const requested = await PushNotifications.requestPermissions();
+        receivePermission = requested.receive;
+      }
+
+      if (!active || receivePermission !== "granted") return;
+
+      await PushNotifications.createChannel({
+        id: "default",
+        name: "Archi Pure",
+        description: "Project messages and status updates",
+        importance: 5,
+        sound: "default",
+      });
+
+      const registrationListener = await PushNotifications.addListener(
+        "registration",
+        async (token) => {
+          if (!active) return;
+
+          try {
+            const response = await fetch(`${API_BASE}/api/push/register`, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${accessToken}`,
+              },
+              body: JSON.stringify({
+                token: token.value,
+                platform: "android",
+              }),
+            });
+
+            if (!response.ok) {
+              throw new Error(`Push token registration failed: ${response.status}`);
+            }
+
+            console.info("Archi Pure push token registered.");
+          } catch (error) {
+            console.error("Push token registration error:", error);
+          }
+        }
+      );
+
+      listeners.push(registrationListener);
+
+      const actionListener = await PushNotifications.addListener(
+        "pushNotificationActionPerformed",
+        (event) => {
+          const link = event.notification.data?.link;
+
+          if (active && typeof link === "string") {
+            handleNotificationNavigate(link);
+          }
+        }
+      );
+
+      listeners.push(actionListener);
+
+      const errorListener = await PushNotifications.addListener(
+        "registrationError",
+        (error) => {
+          console.error("Push registration error:", error);
+        }
+      );
+
+      listeners.push(errorListener);
+
+      if (active) {
+        await PushNotifications.register();
+      }
+    }
+
+    void setupPushNotifications().catch((error) => {
+      console.error("Could not initialize push notifications:", error);
+    });
+
+    return () => {
+      active = false;
+      listeners.forEach((listener) => {
+        void listener.remove();
+      });
+    };
+  }, [session?.access_token]);
   useEffect(() => {
     if (!session || !pendingSubmit) return;
 
@@ -333,6 +617,14 @@ function App() {
   }, [session?.access_token, authChecking, roleRetry]);
 
   function changeScreen(nextScreen: Screen) {
+    if (
+      screen !== nextScreen &&
+      !showPublicSite &&
+      !showSubmission
+    ) {
+      pushCurrentView();
+    }
+
     setScreen(nextScreen);
     setMessage("");
     setPassword("");
@@ -340,12 +632,20 @@ function App() {
   }
 
   function openLogin() {
+    if (showPublicSite || showSubmission) {
+      pushCurrentView();
+    }
+
     setShowSubmission(false);
     setShowPublicSite(false);
     changeScreen("login");
   }
 
   function openSignup() {
+    if (showPublicSite || showSubmission) {
+      pushCurrentView();
+    }
+
     setShowSubmission(false);
     setShowPublicSite(false);
     changeScreen("signup");
@@ -353,6 +653,10 @@ function App() {
 
   function openDashboard() {
     if (session) {
+      if (showPublicSite || showSubmission) {
+        pushCurrentView();
+      }
+
       setShowSubmission(false);
       setShowPublicSite(false);
     }
@@ -362,6 +666,7 @@ function App() {
     setSelectedService(serviceId);
 
     if (session) {
+      pushCurrentView();
       setShowPublicSite(false);
       setShowSubmission(true);
       return;
@@ -372,13 +677,20 @@ function App() {
   }
 
   function closeSubmission() {
+    if (restorePreviousView()) return;
+
     setShowSubmission(false);
     setPendingSubmit(false);
     setSelectedService("");
+    setPublicPage("home");
     setShowPublicSite(true);
   }
 
   function navigatePublicPage(page: PublicPage) {
+    if (showPublicSite && page !== publicPage) {
+      pushCurrentView();
+    }
+
     setPublicPage(page);
     setShowSubmission(false);
     setShowPublicSite(true);
@@ -388,6 +700,7 @@ function App() {
   }
 
   function returnToWebsite() {
+    backStackRef.current = [];
     setPublicPage("home");
     setShowSubmission(false);
     setPendingSubmit(false);
@@ -499,6 +812,7 @@ function App() {
   }
 
   async function handleSignOut() {
+    backStackRef.current = [];
     setUserRole(null);
     setAdminProjects([]);
     setRoleError(false);
@@ -532,6 +846,7 @@ function App() {
         onLanguageChange={setLanguage}
         initialService={selectedService}
         onBack={closeSubmission}
+        onNavigate={handleNotificationNavigate}
         onSuccess={() => {
           setShowSubmission(false);
           setSelectedService("");
@@ -582,15 +897,33 @@ function App() {
 
     if (userRole === "admin") {
       return (
-        <AdminDashboard
-          language={language}
-          onLanguageChange={setLanguage}
-          onSignOut={handleSignOut}
-          onHome={openDashboard}
-          onPublicNavigate={navigatePublicPage}
-          onSubmitProject={openSubmission}
-          initialProjects={adminProjects}
-        />
+        <>
+          <AdminDashboard
+            language={language}
+            onLanguageChange={setLanguage}
+            onSignOut={handleSignOut}
+            onHome={openDashboard}
+            onPublicNavigate={navigatePublicPage}
+            onSubmitProject={openSubmission}
+            initialProjects={adminProjects}
+            onNavigate={handleNotificationNavigate}
+            notificationProjectId={pendingNotificationProjectId}
+            onNotificationProjectHandled={handleNotificationProjectHandled}
+            onBackHandlerChange={setAdminBackHandler}
+          />
+
+          <FloatingProjectChat
+            session={session}
+            userRole={userRole}
+            roleChecking={roleChecking}
+            roleError={roleError}
+            language={language}
+            onLanguageChange={setLanguage}
+            notificationProjectId={pendingFloatingChatProjectId}
+            onNotificationProjectHandled={handleFloatingChatNotificationHandled}
+            onBackHandlerChange={setFloatingChatBackHandler}
+          />
+        </>
       );
     }
 
@@ -602,6 +935,10 @@ function App() {
         onHome={openDashboard}
         onPublicNavigate={navigatePublicPage}
         onSubmitProject={openSubmission}
+        onNavigate={handleNotificationNavigate}
+        notificationProjectId={pendingNotificationProjectId}
+        onNotificationProjectHandled={handleNotificationProjectHandled}
+        onBackHandlerChange={setDashboardBackHandler}
       />
     );
   }
@@ -618,7 +955,8 @@ function App() {
           onDashboard={openDashboard}
           onSubmitProject={openSubmission}
           page={publicPage}
-          onPageChange={setPublicPage}
+          onPageChange={navigatePublicPage}
+          onNavigate={handleNotificationNavigate}
         />
 
         <FloatingProjectChat
@@ -628,6 +966,7 @@ function App() {
           roleError={roleError}
           language={language}
           onLanguageChange={setLanguage}
+          onBackHandlerChange={setFloatingChatBackHandler}
         />
       </>
     );

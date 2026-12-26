@@ -21,6 +21,7 @@ type NotificationRecord = {
 
 type Props = {
   language: Language;
+  onNavigate?: (link: string) => void;
 };
 
 const API_BASE = "https://archi-pure.vercel.app";
@@ -47,14 +48,14 @@ const labels = {
     notification: "Notification",
   },
   ar: {
-    notifications: "الإشعارات",
-    empty: "لا توجد إشعارات جديدة.",
-    loading: "جارٍ تحميل الإشعارات...",
-    error: "تعذر تحميل الإشعارات.",
-    retry: "إعادة المحاولة",
-    markRead: "تحديد كمقروء",
-    unread: "غير مقروء",
-    notification: "إشعار",
+    notifications: "?????????",
+    empty: "?? ???? ??????? ?????.",
+    loading: "???? ????? ?????????...",
+    error: "???? ????? ?????????.",
+    retry: "????? ????????",
+    markRead: "????? ??????",
+    unread: "??? ?????",
+    notification: "?????",
   },
 };
 
@@ -135,7 +136,7 @@ function BellIcon() {
   );
 }
 
-export default function NotificationsBell({ language }: Props) {
+export default function NotificationsBell({ language, onNavigate }: Props) {
   const t = labels[language];
   const rtl = language === "ar";
 
@@ -473,7 +474,7 @@ export default function NotificationsBell({ language }: Props) {
                 style={{
                   padding: "12px 15px",
                   borderBottom: "1px solid #eeeae2",
-                  background: item.read_at ? "#fff" : "#faf9f6",
+                  borderLeft: item.read_at ? "3px solid transparent" : "3px solid #b69b70",
                 }}
               >
                 <div
@@ -500,7 +501,7 @@ export default function NotificationsBell({ language }: Props) {
                       style={{
                         display: "block",
                         fontSize: "12px",
-                        fontWeight: 600,
+                        fontWeight: item.read_at ? 500 : 700,
                         overflowWrap: "anywhere",
                       }}
                     >
@@ -513,7 +514,7 @@ export default function NotificationsBell({ language }: Props) {
                           margin: "5px 0",
                           fontSize: "11px",
                           lineHeight: 1.5,
-                          color: "#77766f",
+                          color: item.read_at ? "#aaa69c" : "#77766f",
                           overflowWrap: "anywhere",
                         }}
                       >
@@ -531,6 +532,43 @@ export default function NotificationsBell({ language }: Props) {
                         flexWrap: "wrap",
                       }}
                     >
+                      {item.link && onNavigate && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              const target = new URL(item.link!, API_BASE);
+                              if (
+                                target.origin !== API_BASE ||
+                                !["/dashboard", "/admin"].includes(target.pathname)
+                              ) return;
+                              const projectId =
+                                target.searchParams.get("openProject") ||
+                                target.searchParams.get("openChat");
+
+                              const destination = target.searchParams.has("openChat")
+                                ? "openChat"
+                                : "openProject";
+                              await markAsRead(item);
+                              setOpen(false);
+                              onNavigate(`${target.pathname}?${destination}=${encodeURIComponent(projectId!)}`);
+                            } catch (error) {
+                              console.error("Invalid notification link:", error);
+                            }
+                          }}
+                          style={{
+                            padding: 0,
+                            border: 0,
+                            background: "transparent",
+                            color: "#8c704b",
+                            fontSize: "10px",
+                            cursor: "pointer",
+                            fontWeight: item.read_at ? 500 : 700,
+                          }}
+                        >
+                          {language === "fr" ? "Ouvrir le projet" : language === "ar" ? "??? ???????" : "Open project"}
+                        </button>
+                      )}
                       <small
                         style={{
                           color: "#99958b",

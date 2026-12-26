@@ -1,4 +1,4 @@
-﻿
+
 import {
   useCallback,
   useEffect,
@@ -96,6 +96,10 @@ type Props = {
   onPublicNavigate: (page: PublicPage) => void;
   onSubmitProject: () => void;
   initialProjects?: Project[];
+  onNavigate?: (link: string) => void;
+  notificationProjectId?: string | null;
+  onNotificationProjectHandled?: () => void;
+  onBackHandlerChange?: (handler: (() => boolean) | null) => void;
 };
 
 const API_BASE = import.meta.env.DEV ? "http://localhost:3000" : "https://archi-pure.vercel.app";
@@ -489,6 +493,10 @@ function AdminDashboard({
   onSignOut,
   onPublicNavigate,
   initialProjects = [],
+  onNavigate,
+  notificationProjectId,
+  onNotificationProjectHandled,
+  onBackHandlerChange,
 }: Props) {
   const t = translations[language];
   const isArabic = language === "ar";
@@ -516,6 +524,24 @@ function AdminDashboard({
     () => projects.find((project) => project.id === selectedProjectId) || null,
     [projects, selectedProjectId]
   );
+
+  useEffect(() => {
+    if (!selectedProjectId) {
+      onBackHandlerChange?.(null);
+      return;
+    }
+
+    const handleBack = () => {
+      goBackToProjects();
+      return true;
+    };
+
+    onBackHandlerChange?.(handleBack);
+
+    return () => {
+      onBackHandlerChange?.(null);
+    };
+  }, [selectedProjectId, onBackHandlerChange]);
 
   const loadProjects = useCallback(async () => {
     setLoading(true);
@@ -558,6 +584,14 @@ function AdminDashboard({
   useEffect(() => {
     loadProjects();
   }, [loadProjects]);
+
+  useEffect(() => {
+    if (loading || !notificationProjectId) return;
+    if (projects.some((project) => project.id === notificationProjectId)) {
+      openProject(notificationProjectId);
+    }
+    onNotificationProjectHandled?.();
+  }, [loading, notificationProjectId, projects, onNotificationProjectHandled]);
 
   useEffect(() => {
     if (selectedProject) {
@@ -852,7 +886,7 @@ function AdminDashboard({
             flexShrink: 0,
           }}
         >
-          <NotificationsBell language={language} />
+          <NotificationsBell language={language} onNavigate={onNavigate} />
 
           <label className="admin-language">
             <span>{t.language}</span>

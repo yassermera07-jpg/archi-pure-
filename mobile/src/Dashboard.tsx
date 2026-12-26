@@ -29,6 +29,10 @@ type DashboardProps = {
   onHome: () => void;
   onPublicNavigate: (page: PublicPage) => void;
   onSubmitProject: () => void;
+  onNavigate?: (link: string) => void;
+  notificationProjectId?: string | null;
+  onNotificationProjectHandled?: () => void;
+  onBackHandlerChange?: (handler: (() => boolean) | null) => void;
 };
 
 const LOGO_PATH = "/archi-pure-logo.jpg.png";
@@ -152,6 +156,10 @@ export default function Dashboard({
   onLanguageChange,
   onSignOut,
   onPublicNavigate,
+  onNavigate,
+  notificationProjectId,
+  onNotificationProjectHandled,
+  onBackHandlerChange,
 }: DashboardProps) {
   const t = translations[language];
   const isArabic = language === "ar";
@@ -160,6 +168,24 @@ export default function Dashboard({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [selectedProject, setSelectedProject] = useState<Project | null>(null);
+
+  useEffect(() => {
+    if (!selectedProject) {
+      onBackHandlerChange?.(null);
+      return;
+    }
+
+    const handleBack = () => {
+      setSelectedProject(null);
+      return true;
+    };
+
+    onBackHandlerChange?.(handleBack);
+
+    return () => {
+      onBackHandlerChange?.(null);
+    };
+  }, [selectedProject, onBackHandlerChange]);
 
   async function loadProjects() {
     setLoading(true);
@@ -196,6 +222,13 @@ export default function Dashboard({
   useEffect(() => {
     void loadProjects();
   }, []);
+
+  useEffect(() => {
+    if (loading || !notificationProjectId) return;
+    const project = projects.find((item) => item.id === notificationProjectId);
+    if (project) setSelectedProject(project);
+    onNotificationProjectHandled?.();
+  }, [loading, notificationProjectId, projects, onNotificationProjectHandled]);
 
   const activeProjects = projects.filter((project) =>
     ["approved", "in_progress", "design_review", "revisions"].includes(
@@ -242,7 +275,7 @@ export default function Dashboard({
   function DashboardActions() {
     return (
       <div className="dashboard-header-actions">
-        <NotificationsBell language={language} />
+        <NotificationsBell language={language} onNavigate={onNavigate} />
 
         <select
           className="shared-language-select"
